@@ -1,0 +1,95 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A product in the inventory",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Product name" },
+        "description": { "type": "string", "description": "Product description" },
+        "stock": { "type": "number", "description": "Current stock level" },
+        "minStock": { "type": "number", "description": "Minimum stock level for notifications" },
+        "price": { "type": "number", "description": "Unit price" },
+        "startDate": { "type": "string", "format": "date-time", "description": "Creation/Availability date" },
+        "endDate": { "type": "string", "format": "date-time", "description": "Expiry/End date" },
+        "promotion": {
+          "type": "object",
+          "properties": {
+            "active": { "type": "boolean" },
+            "discount": { "type": "number" },
+            "endDate": { "type": "string", "format": "date-time" }
+          }
+        }
+      },
+      "required": ["name", "stock", "price"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "A client or supplier",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["client", "supplier"] },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" }
+      },
+      "required": ["name", "type"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A stock movement record",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "type": { "type": "string", "enum": ["in", "out"] },
+        "quantity": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "userId": { "type": "string" },
+        "orderId": { "type": "string" }
+      },
+      "required": ["productId", "type", "quantity", "date"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A Bon de Commande",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "quantity": { "type": "number" },
+              "price": { "type": "number" }
+            }
+          }
+        },
+        "total": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "completed", "cancelled"] }
+      },
+      "required": ["clientId", "items", "total", "date"]
+    },
+    "User": {
+      "title": "User",
+      "description": "App user with roles",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin", "manager", "staff"] },
+        "permissions": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": { "schema": "Product", "description": "Inventory products" },
+    "/contacts/{contactId}": { "schema": "Contact", "description": "Clients and suppliers" },
+    "/transactions/{transactionId}": { "schema": "Transaction", "description": "Stock movements" },
+    "/orders/{orderId}": { "schema": "Order", "description": "Bon de commande records" },
+    "/users/{userId}": { "schema": "User", "description": "User profiles and roles" }
+  }
+}

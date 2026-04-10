@@ -1,0 +1,5 @@
+{
+  "name": "StockMaster Pro",
+  "description": "Real-time stock management system with admin dashboard, role-based access control, and order generation.",
+  "requestFramePermissions": []
+}
