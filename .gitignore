@@ -7,11 +7,6 @@ coverage/
 .env*
 !.env.example
 android
-# Firebase keys (Safety first!)
-*.json
-!firebase.json
-!package.json
-!tsconfig.json
 
 # Environment variables
 .env
