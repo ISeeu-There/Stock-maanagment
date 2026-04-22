@@ -5,10 +5,15 @@ import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, order
 import { Plus, Search, Edit2, Trash2, X, Calendar, Tag } from 'lucide-vue-next';
 
 const products = ref<any[]>([]);
+const category = ref<any[]>([]);
 const showModal = ref(false);
+const showCategoryModal = ref(false);
 const editingProduct = ref<any>(null);
+const editingCategory = ref<any>(null);
 const searchQuery = ref('');
-
+const categoryData = ref({
+  name: '',
+});
 const form = ref({
   name: '',
   description: '',
@@ -21,10 +26,15 @@ const form = ref({
     active: false,
     discount: 0,
     endDate: ''
-  }
+  },
+  category: ''
 });
 
 onMounted(() => {
+  const c = query(collection(db, 'category'), orderBy('name'));
+  onSnapshot(c, (snapshot) => {
+    category.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  });
   const q = query(collection(db, 'products'), orderBy('name'));
   onSnapshot(q, (snapshot) => {
     products.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -45,12 +55,24 @@ const openModal = (product: any = null) => {
       price: 0,
       startDate: new Date().toISOString().split('T')[0],
       endDate: '',
-      promotion: { active: false, discount: 0, endDate: '' }
+      promotion: { active: false, discount: 0, endDate: '' },
+      category: ''
     };
   }
   showModal.value = true;
 };
-
+const openCategoryModal = (category: any = null) => {
+  if (category) {
+    editingCategory.value = category;
+    categoryData.value = { ...category };
+  } else {
+    editingCategory.value = null;
+    categoryData.value = {
+      name: '',
+    };
+  }
+  showCategoryModal.value = true;
+};
 const handleSubmit = async () => {
   try {
     const productData = { ...form.value };
@@ -59,12 +81,27 @@ const handleSubmit = async () => {
     } else {
       await addDoc(collection(db, 'products'), productData);
     }
+    
     showModal.value = false;
   } catch (err) {
     console.error(err);
   }
 };
-
+const handleCategorySubmit = async () => {
+  try {
+    const data = { name: categoryData.value.name }; 
+    if (editingCategory.value) {
+      await updateDoc(doc(db, 'category', editingCategory.value.id), data);
+    } else {
+      await addDoc(collection(db, 'category'), data);
+    }
+    showCategoryModal.value = false;
+    categoryData.value.name = ''; 
+    alert("Category saved successfully");
+  } catch (err) {
+    console.error("Error saving category:", err);
+  }
+};
 const handleDelete = async (id: string) => {
   if (confirm('Are you sure you want to delete this product?')) {
     await deleteDoc(doc(db, 'products', id));
@@ -91,6 +128,13 @@ const filteredProducts = computed(() => {
           class="w-full pl-10 pr-4 py-2 bg-white border border-[#E5E5E5] rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-all"
         />
       </div>
+      <button 
+        @click="openCategoryModal()"
+        class="flex items-center justify-center gap-2 px-6 py-2 bg-orange-600 text-white rounded-xl font-medium hover:bg-orange-700 transition-all active:scale-[0.98]"
+      >
+        <component :is="Plus" class="w-5 h-5" />
+        Add Category
+      </button>
       <button 
         @click="openModal()"
         class="flex items-center justify-center gap-2 px-6 py-2 bg-orange-600 text-white rounded-xl font-medium hover:bg-orange-700 transition-all active:scale-[0.98]"
@@ -144,7 +188,7 @@ const filteredProducts = computed(() => {
       </div>
     </div>
 
-    <!-- Modal -->
+    <!-- Product Modal -->
     <div v-if="showModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200">
         <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between">
@@ -159,6 +203,13 @@ const filteredProducts = computed(() => {
             <div class="space-y-2">
               <label class="text-sm font-semibold text-gray-700">Product Name</label>
               <input v-model="form.name" type="text" required class="w-full px-4 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500" />
+            </div>
+            <div class="space-y-2">
+              <label class="text-sm font-semibold text-gray-700">Category</label>
+              <select v-model="form.category" class="w-full px-4 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500">
+                <option value="">Select Category</option>
+                <option v-for="cat in category" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+              </select>
             </div>
             <div class="space-y-2">
               <label class="text-sm font-semibold text-gray-700">Price ($)</label>
@@ -221,5 +272,30 @@ const filteredProducts = computed(() => {
         </form>
       </div>
     </div>
+
+    <!-- Category Modal -->
+    <div v-if="showCategoryModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200">
+        <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between">
+          <h3 class="text-lg font-bold">{{ editingCategory ? 'Edit Category' : 'Add Category' }}</h3>
+          <button @click="showCategoryModal = false" class="p-2 hover:bg-gray-100 rounded-lg">
+            <component :is="X" class="w-5 h-5" />
+          </button>
+        </div>
+        <form @submit.prevent="handleCategorySubmit" class="p-6 space-y-4">
+          <div class="space-y-1">
+            <label class="text-sm font-medium">Category Name</label>
+            <input v-model="categoryData.name" type="text" class="w-full px-3 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500" required />
+          </div>
+          <div class="flex justify-end gap-3 pt-4">
+            <button type="button" @click="showCategoryModal = false" class="px-6 py-2 border border-[#E5E5E5] rounded-xl font-medium hover:bg-gray-50 transition-all">Cancel</button>
+            <button type="submit" class="px-6 py-2 bg-orange-600 text-white rounded-xl font-medium hover:bg-orange-700 transition-all active:scale-[0.98]">
+              {{ editingCategory ? 'Save Changes' : 'Create Category' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
   </div>
 </template>

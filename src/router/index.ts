@@ -42,10 +42,14 @@ const router = createRouter({
   ]
 });
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
+  await auth.authStateReady();
   const user = auth.currentUser;
+  
   if (to.meta.requiresAuth && !user) {
     next('/login');
+  } else if (to.path === '/login' && user) {
+    next('/');
   } else {
     next();
   }

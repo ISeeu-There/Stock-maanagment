@@ -58,33 +58,49 @@ const handleSubmit = async () => {
 
   try {
     await runTransaction(db, async (transaction) => {
+      // 1. ALL READS FIRST
+      const updates = [];
+      for (const item of newOrder.value.items) {
+        const productRef = doc(db, 'products', item.productId);
+        const productDoc = await transaction.get(productRef);
+        
+        if (!productDoc.exists()) {
+          throw new Error(`Product not found.`);
+        }
+
+        const currentStock = productDoc.data().stock || 0;
+        if (currentStock < item.quantity) {
+          throw new Error(`Insufficient stock for ${productDoc.data().name}`);
+        }
+
+        updates.push({
+          productRef,
+          item,
+          newStock: currentStock - item.quantity
+        });
+      }
+
+      // 2. ALL WRITES SECOND
+      const orderRef = doc(collection(db, 'orders'));
       const orderData = {
         ...newOrder.value,
         total: orderTotal.value,
         date: new Date().toISOString(),
-        userId: auth.currentUser?.uid
+        userId: auth.currentUser?.uid || null
       };
 
-      // Create Order
-      const orderRef = doc(collection(db, 'orders'));
       transaction.set(orderRef, orderData);
 
-      // Update Stock and Create Transactions
-      for (const item of newOrder.value.items) {
-        const productRef = doc(db, 'products', item.productId);
-        const productDoc = await transaction.get(productRef);
-        if (!productDoc.exists()) throw new Error("Product does not exist!");
-        
-        const newStock = productDoc.data().stock - item.quantity;
-        transaction.update(productRef, { stock: newStock });
+      for (const update of updates) {
+        transaction.update(update.productRef, { stock: update.newStock });
 
         const txRef = doc(collection(db, 'transactions'));
         transaction.set(txRef, {
-          productId: item.productId,
+          productId: update.item.productId,
           type: 'out',
-          quantity: item.quantity,
+          quantity: update.item.quantity,
           date: new Date().toISOString(),
-          userId: auth.currentUser?.uid,
+          userId: auth.currentUser?.uid || null,
           orderId: orderRef.id
         });
       }
@@ -92,47 +108,83 @@ const handleSubmit = async () => {
 
     showModal.value = false;
     newOrder.value = { clientId: '', items: [], status: 'completed' };
-  } catch (err) {
+  } catch (err: any) {
     console.error(err);
-    alert('Failed to create order. Check stock levels.');
+    alert(err.message || 'Failed to create order.');
   }
 };
 
-const generatePDF = (order: any) => {
+const generatePDF = (data: any) => {
   const doc = new jsPDF();
-  const client = contacts.value.find(c => c.id === order.clientId);
   
-  doc.setFontSize(20);
-  doc.text('BON DE COMMANDE', 105, 20, { align: 'center' });
-  
-  doc.setFontSize(10);
-  doc.text(`Order ID: ${order.id}`, 20, 40);
-  doc.text(`Date: ${new Date(order.date).toLocaleString()}`, 20, 45);
-  
-  doc.text('CLIENT INFO:', 20, 60);
-  doc.text(`Name: ${client?.name || 'Unknown'}`, 20, 65);
-  doc.text(`Email: ${client?.email || 'N/A'}`, 20, 70);
-  doc.text(`Phone: ${client?.phone || 'N/A'}`, 20, 75);
+  if (Array.isArray(data)) {
+    // Multi-Order Summary Report
+    doc.setFontSize(22);
+    doc.setTextColor(234, 88, 12); // Orange-600
+    doc.text('GLOBAL ORDERS REPORT', 105, 20, { align: 'center' });
+    
+    doc.setFontSize(10);
+    doc.setTextColor(100);
+    doc.text(`Generated on: ${new Date().toLocaleString()}`, 20, 30);
+    doc.text(`Total Orders: ${data.length}`, 20, 35);
 
-  const tableData = order.items.map((item: any) => {
-    const product = products.value.find(p => p.id === item.productId);
-    return [
-      product?.name || 'Unknown',
-      item.quantity,
-      `$${item.price.toFixed(2)}`,
-      `$${(item.quantity * item.price).toFixed(2)}`
-    ];
-  });
+    const tableData = data.map((order: any) => [
+      order.id.slice(0, 8),
+      contacts.value.find(c => c.id === order.clientId)?.name || 'Unknown',
+      new Date(order.date).toLocaleDateString(),
+      `$${order.total.toFixed(2)}`
+    ]);
 
-  (doc as any).autoTable({
-    startY: 90,
-    head: [['Product', 'Quantity', 'Unit Price', 'Subtotal']],
-    body: tableData,
-    foot: [['', '', 'TOTAL', `$${order.total.toFixed(2)}`]],
-    theme: 'striped'
-  });
+    const grandTotal = data.reduce((acc, o) => acc + o.total, 0);
 
-  doc.save(`order_${order.id}.pdf`);
+    (doc as any).autoTable({
+      startY: 45,
+      head: [['Order ID', 'Client', 'Date', 'Status', 'Total']],
+      body: tableData,
+      foot: [['', '', 'GRAND TOTAL', `$${grandTotal.toFixed(2)}`]],
+      theme: 'striped',
+      headStyles: { fillColor: [234, 88, 12] },
+      footStyles: { fontStyle: 'bold' }
+    });
+
+    doc.save('orders_report.pdf');
+  } else {
+    // Single Order Invoice
+    const order = data;
+    const client = contacts.value.find(c => c.id === order.clientId);
+    
+    doc.setFontSize(20);
+    doc.text('BON DE COMMANDE', 105, 20, { align: 'center' });
+    
+    doc.setFontSize(10);
+    doc.text(`Order ID: ${order.id}`, 20, 40);
+    doc.text(`Date: ${new Date(order.date).toLocaleString()}`, 20, 45);
+    
+    doc.text('CLIENT INFO:', 20, 60);
+    doc.text(`Name: ${client?.name || 'Unknown'}`, 20, 65);
+    doc.text(`Email: ${client?.email || 'N/A'}`, 20, 70);
+    doc.text(`Phone: ${client?.phone || 'N/A'}`, 20, 75);
+
+    const tableData = order.items.map((item: any) => {
+      const product = products.value.find(p => p.id === item.productId);
+      return [
+        product?.name || 'Unknown',
+        item.quantity,
+        `$${item.price.toFixed(2)}`,
+        `$${(item.quantity * item.price).toFixed(2)}`
+      ];
+    });
+
+    (doc as any).autoTable({
+      startY: 90,
+      head: [['Product', 'Quantity', 'Unit Price', 'Subtotal']],
+      body: tableData,
+      foot: [['', '', 'TOTAL', `$${order.total.toFixed(2)}`]],
+      theme: 'striped'
+    });
+
+    doc.save(`order_${order.id}.pdf`);
+  }
 };
 
 const filteredOrders = computed(() => {
@@ -156,6 +208,10 @@ const filteredOrders = computed(() => {
           class="w-full pl-10 pr-4 py-2 bg-white border border-[#E5E5E5] rounded-xl focus:ring-2 focus:ring-orange-500 outline-none"
         />
       </div>
+        <button @click="generatePDF(filteredOrders)" class="flex items-center gap-2 text-blue-600 hover:text-blue-800 font-medium text-sm">
+                <component :is="Download" class="w-4 h-4" />
+                PDF
+              </button>
       <button @click="showModal = true" class="flex items-center justify-center gap-2 px-6 py-2 bg-orange-600 text-white rounded-xl font-medium hover:bg-orange-700 transition-all">
         <component :is="Plus" class="w-5 h-5" />
         New Order

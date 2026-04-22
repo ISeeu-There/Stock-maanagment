@@ -33,6 +33,11 @@
 //   - userId: string
 //   - orderId: string
 //
+// Collection: category
+// Document ID: categoryId
+// Fields:
+//   - name: string (required)
+//
 // Collection: orders
 // Document ID: orderId
 // Fields:
@@ -110,6 +115,12 @@ service cloud.firestore {
     }
 
     match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow create, update: if hasPermission('manage_products');
+      allow delete: if isAdmin();
+    }
+
+    match /category/{categoryId} {
       allow read: if isAuthenticated();
       allow create, update: if hasPermission('manage_products');
       allow delete: if isAdmin();
