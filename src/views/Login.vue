@@ -51,7 +51,7 @@ const handleGoogleLogin = async () => {
     if (isNative) {
       // NATIVE FLOW: No browser redirect!
       const result = await FirebaseAuthentication.signInWithGoogle({
-        mode: 'none',
+        mode: 'popup',
       });
       
       if (result.user) {

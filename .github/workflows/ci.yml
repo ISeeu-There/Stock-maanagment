@@ -59,6 +59,11 @@ jobs:
         run: |
           pnpm cap sync android
 
+      - name: Get SHA-1 Fingerprint
+        run: |
+          cd android
+          ./gradlew signingReport
+
       - name: Build Android APK
         run: |
           cd android
