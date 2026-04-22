@@ -1,75 +1,66 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { auth, googleProvider, db } from '../firebase';
-import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
+import { signInWithPopup, signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { Package, AlertCircle } from 'lucide-vue-next';
+import { Package } from 'lucide-vue-next';
 import { Capacitor } from '@capacitor/core';
-import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 
 const router = useRouter();
 const loading = ref(false);
 const error = ref('');
 
-// Handle redirect result on mount (crucial for mobile)
-onMounted(async () => {
-  try {
-    const result = await getRedirectResult(auth);
-    if (result) {
-      await handleUserAuthorisation(result.user);
-    }
-  } catch (err: any) {
-    console.error("Redirect result error:", err);
-    error.value = err.message;
+onMounted(() => {
+  if (Capacitor.isNativePlatform()) {
+    GoogleAuth.initialize();
   }
 });
-
-const handleUserAuthorisation = async (user: any) => {
-  // Check if user document exists, if not create it
-  const userDocRef = doc(db, 'users', user.uid);
-  const userDoc = await getDoc(userDocRef);
-  
-  if (!userDoc.exists()) {
-    await setDoc(userDocRef, {
-      email: user.email,
-      role: user.email === 'hhhhassem@gmail.com' ? 'admin' : 'staff',
-      permissions: user.email === 'hhhhassem@gmail.com' ? 
-        ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports'] : 
-        ['manage_orders', 'view_reports']
-    });
-  }
-  router.push('/');
-};
 
 const handleGoogleLogin = async () => {
   loading.value = true;
   error.value = '';
   try {
-    const isNative = Capacitor.isNativePlatform();
+    let user;
     
-    if (isNative) {
-      // NATIVE FLOW: No browser redirect!
-      const result = await FirebaseAuthentication.signInWithGoogle({
-        mode: 'popup',
-      });
-      
-      if (result.user) {
-        // Link native user with Firebase JS SDK
-        const credential = GoogleAuthProvider.credential(result.credential?.idToken);
-        const userCredential = await signInWithCredential(auth, credential);
-        await handleUserAuthorisation(userCredential.user);
-      }
+    if (Capacitor.isNativePlatform()) {
+      // Native Mobile Login
+      const googleUser = await GoogleAuth.signIn();
+      const credential = GoogleAuthProvider.credential(googleUser.authentication.idToken);
+      const result = await signInWithCredential(auth, credential);
+      user = result.user;
     } else {
-      // WEB FLOW: For development on PC
+      // Web Login
       const result = await signInWithPopup(auth, googleProvider);
-      if (result.user) {
-        await handleUserAuthorisation(result.user);
-      }
+      user = result.user;
     }
+    
+    // Check if user document exists, if not create it
+    const userDocRef = doc(db, 'users', user.uid);
+    const userDoc = await getDoc(userDocRef);
+    
+    if (!userDoc.exists()) {
+      await setDoc(userDocRef, {
+        email: user.email,
+        role: user.email === 'hhhhassem@gmail.com' ? 'admin' : 'staff',
+        permissions: user.email === 'hhhhassem@gmail.com' ? 
+          ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports'] : 
+          ['manage_orders', 'view_reports']
+      });
+    }
+    
+    router.push('/');
   } catch (err: any) {
-    console.error("Login error:", err);
-    error.value = err.message || 'Login failed. Please check your Firebase configuration and SHA-1 keys.';
+    console.error(err);
+    if (err.code === 'auth/network-request-failed') {
+      error.value = 'Network error: Please check your internet connection.';
+    } else if (err.message && err.message.includes('GoogleAuth')) {
+      error.value = 'Google Login Error: ' + err.message;
+    } else {
+      error.value = err.message || 'Login failed';
+    }
+  } finally {
     loading.value = false;
   }
 };
@@ -86,9 +77,8 @@ const handleGoogleLogin = async () => {
         <p class="text-gray-500 mt-2">Sign in to manage your inventory</p>
       </div>
 
-      <div v-if="error" class="mb-6 p-4 bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl flex items-start gap-3">
-        <component :is="AlertCircle" class="w-5 h-5 shrink-0" />
-        <p>{{ error }}</p>
+      <div v-if="error" class="mb-6 p-4 bg-red-50 border border-red-100 text-red-600 text-sm rounded-lg">
+        {{ error }}
       </div>
 
       <button 

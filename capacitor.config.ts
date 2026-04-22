@@ -1,13 +1,17 @@
-import type { CapacitorConfig } from '@capacitor/cli';
+import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.stock.app',
-  appName: 'stock.app',
+  appId: 'com.stockmaster.app',
+  appName: 'StockMaster Pro',
   webDir: 'dist',
+  server: {
+    androidScheme: 'https'
+  },
   plugins: {
-    FirebaseAuthentication: {
-      providers: ['google.com'],
-      skipNativeAuth: false,
+    GoogleAuth: {
+      scopes: ['profile', 'email'],
+      serverClientId: 'YOUR_WEB_CLIENT_ID_FROM_FIREBASE.apps.googleusercontent.com',
+      forceCodeForRefreshToken: true,
     },
   },
 };

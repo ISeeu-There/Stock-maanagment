@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { db } from '../firebase';
 import { collection, query, orderBy, limit, onSnapshot, where } from 'firebase/firestore';
 import { ArrowUpRight, ArrowDownRight, AlertTriangle, Clock, TrendingUp, Package, Bell } from 'lucide-vue-next';
@@ -8,28 +8,21 @@ const transactions = ref<any[]>([]);
 const products = ref<any[]>([]);
 const loading = ref(true);
 
-let unsubscribeTransactions: (() => void) | null = null;
-let unsubscribeProducts: (() => void) | null = null;
-
 onMounted(() => {
   // Listen to recent transactions
   const qTransactions = query(collection(db, 'transactions'), orderBy('date', 'desc'), limit(10));
-  unsubscribeTransactions = onSnapshot(qTransactions, (snapshot) => {
+  onSnapshot(qTransactions, (snapshot) => {
     transactions.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   });
 
   // Listen to products for notifications
   const qProducts = query(collection(db, 'products'));
-  unsubscribeProducts = onSnapshot(qProducts, (snapshot) => {
+  onSnapshot(qProducts, (snapshot) => {
     products.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     loading.value = false;
   });
 });
 
-onUnmounted(() => {
-  if (unsubscribeTransactions) unsubscribeTransactions();
-  if (unsubscribeProducts) unsubscribeProducts();
-});
 const lowStockProducts = computed(() => {
   return products.value.filter(p => p.stock <= p.minStock);
 });
