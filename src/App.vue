@@ -2,9 +2,11 @@
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { auth, db } from './firebase';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { onAuthStateChanged, signOut, getRedirectResult } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { LayoutDashboard, Package, Users, ShoppingCart, ShieldCheck, LogOut, Bell, Menu, X } from 'lucide-vue-next';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 
 const router = useRouter();
 const user = ref(auth.currentUser);
@@ -31,6 +33,20 @@ onMounted(() => {
     } else {
       userProfile.value = null;
       isAuthReady.value = true;
+    }
+  });
+
+  // Handle deep links (callback from browser auth)
+  App.addListener('appUrlOpen', async (data) => {
+    console.log('App opened with URL:', data.url);
+    if (Capacitor.isNativePlatform()) {
+      // Logic to bridge the auth state if needed
+      // Most of the time, simply returning to the app and checking for redirect result is enough
+      try {
+        await getRedirectResult(auth);
+      } catch (err) {
+        console.error("Deep link auth error:", err);
+      }
     }
   });
 });
