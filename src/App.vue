@@ -4,12 +4,17 @@ import { useRouter } from 'vue-router';
 import { auth, db } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { LayoutDashboard, Package, Users, ShoppingCart, ShieldCheck, LogOut, Bell } from 'lucide-vue-next';
+import { LayoutDashboard, Package, Users, ShoppingCart, ShieldCheck, LogOut, Bell, Menu, X } from 'lucide-vue-next';
 
 const router = useRouter();
 const user = ref(auth.currentUser);
 const userProfile = ref<any>(null);
 const isAuthReady = ref(false);
+const isSidebarOpen = ref(false);
+
+const toggleSidebar = () => {
+  isSidebarOpen.value = !isSidebarOpen.value;
+};
 
 onMounted(() => {
   onAuthStateChanged(auth, (u) => {
@@ -39,6 +44,7 @@ const hasPermission = (permission: string) => {
 
 const handleLogout = async () => {
   await signOut(auth);
+  isSidebarOpen.value = false;
   router.push('/login');
 };
 </script>
@@ -46,32 +52,46 @@ const handleLogout = async () => {
 <template>
   <div v-if="isAuthReady" class="min-h-screen bg-[#F5F5F5] font-sans text-[#141414]">
     <!-- Navigation -->
-    <nav v-if="user" class="fixed left-0 top-0 h-full w-64 bg-white border-r border-[#E5E5E5] z-50">
-      <div class="p-6 border-bottom border-[#E5E5E5]">
+    <!-- Mobile Sidebar Overlay -->
+    <div v-if="user && isSidebarOpen" 
+         @click="isSidebarOpen = false"
+         class="fixed inset-0 bg-black/50 z-40 lg:hidden transition-opacity">
+    </div>
+
+    <!-- Navigation Sidebar -->
+    <nav v-if="user" 
+         :class="[
+           'fixed left-0 top-0 h-full w-64 bg-white border-r border-[#E5E5E5] z-50 transition-transform duration-300 transform',
+           isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+         ]">
+      <div class="p-6 border-bottom border-[#E5E5E5] flex items-center justify-between">
         <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
           <component :is="Package" class="w-6 h-6 text-orange-600" />
           StockMaster
         </h1>
+        <button @click="toggleSidebar" class="lg:hidden p-2 hover:bg-[#F5F5F5] rounded-lg">
+          <component :is="X" class="w-5 h-5" />
+        </button>
       </div>
       
       <div class="mt-6 px-4 space-y-1">
-        <router-link to="/" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'dashboard' }">
+        <router-link to="/" @click="isSidebarOpen = false" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'dashboard' }">
           <component :is="LayoutDashboard" class="w-5 h-5" />
           Dashboard
         </router-link>
-        <router-link v-if="hasPermission('manage_products')" to="/products" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'products' }">
+        <router-link v-if="hasPermission('manage_products')" to="/products" @click="isSidebarOpen = false" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'products' }">
           <component :is="Package" class="w-5 h-5" />
           Products
         </router-link>
-        <router-link v-if="hasPermission('manage_contacts')" to="/contacts" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'contacts' }">
+        <router-link v-if="hasPermission('manage_contacts')" to="/contacts" @click="isSidebarOpen = false" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'contacts' }">
           <component :is="Users" class="w-5 h-5" />
           Contacts
         </router-link>
-        <router-link v-if="hasPermission('manage_orders')" to="/orders" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'orders' }">
+        <router-link v-if="hasPermission('manage_orders')" to="/orders" @click="isSidebarOpen = false" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'orders' }">
           <component :is="ShoppingCart" class="w-5 h-5" />
           Orders
         </router-link>
-        <router-link v-if="hasPermission('manage_roles')" to="/roles" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'roles' }">
+        <router-link v-if="hasPermission('manage_roles')" to="/roles" @click="isSidebarOpen = false" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'roles' }">
           <component :is="ShieldCheck" class="w-5 h-5" />
           Roles
         </router-link>
@@ -94,9 +114,14 @@ const handleLogout = async () => {
     </nav>
 
     <!-- Main Content -->
-    <main :class="{ 'pl-64': user }" class="min-h-screen">
-      <header v-if="user" class="h-16 bg-white border-b border-[#E5E5E5] flex items-center justify-between px-8 sticky top-0 z-40">
-        <h2 class="text-lg font-medium capitalize">{{ $route.name }}</h2>
+    <main :class="{ 'lg:pl-64': user }" class="min-h-screen">
+      <header v-if="user" class="h-16 bg-white border-b border-[#E5E5E5] flex items-center justify-between px-4 lg:px-8 sticky top-0 z-40">
+        <div class="flex items-center gap-4">
+          <button @click="toggleSidebar" class="lg:hidden p-2 hover:bg-[#F5F5F5] rounded-lg">
+            <component :is="Menu" class="w-6 h-6" />
+          </button>
+          <h2 class="text-lg font-medium capitalize">{{ $route.name }}</h2>
+        </div>
         <div class="flex items-center gap-4">
           <button class="p-2 hover:bg-[#F5F5F5] rounded-full relative">
             <component :is="Bell" class="w-5 h-5" />
@@ -105,7 +130,7 @@ const handleLogout = async () => {
         </div>
       </header>
       
-      <div class="p-8">
+      <div class="p-4 lg:p-8">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />

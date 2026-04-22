@@ -1,44 +1,67 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { auth, googleProvider, db } from '../firebase';
-import { signInWithPopup } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { Package } from 'lucide-vue-next';
+import { Package, AlertCircle } from 'lucide-vue-next';
+import { Capacitor } from '@capacitor/core';
 
 const router = useRouter();
 const loading = ref(false);
 const error = ref('');
 
+// Handle redirect result on mount (crucial for mobile)
+onMounted(async () => {
+  try {
+    const result = await getRedirectResult(auth);
+    if (result) {
+      await handleUserAuthorisation(result.user);
+    }
+  } catch (err: any) {
+    console.error("Redirect result error:", err);
+    error.value = err.message;
+  }
+});
+
+const handleUserAuthorisation = async (user: any) => {
+  // Check if user document exists, if not create it
+  const userDocRef = doc(db, 'users', user.uid);
+  const userDoc = await getDoc(userDocRef);
+  
+  if (!userDoc.exists()) {
+    await setDoc(userDocRef, {
+      email: user.email,
+      role: user.email === 'hhhhassem@gmail.com' ? 'admin' : 'staff',
+      permissions: user.email === 'hhhhassem@gmail.com' ? 
+        ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports'] : 
+        ['manage_orders', 'view_reports']
+    });
+  }
+  router.push('/');
+};
+
 const handleGoogleLogin = async () => {
   loading.value = true;
   error.value = '';
   try {
-    const result = await signInWithPopup(auth, googleProvider);
-    const user = result.user;
+    const isNative = Capacitor.isNativePlatform();
     
-    // Check if user document exists, if not create it
-    const userDocRef = doc(db, 'users', user.uid);
-    const userDoc = await getDoc(userDocRef);
-    
-    if (!userDoc.exists()) {
-      await setDoc(userDocRef, {
-        email: user.email,
-        role: user.email === 'hhhhassem@gmail.com' ? 'admin' : 'staff', // Default to staff, except for the main admin
-        permissions: user.email === 'hhhhassem@gmail.com' ? 
-          ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports'] : 
-          ['manage_orders', 'view_reports']
-      });
+    if (isNative) {
+      // In native apps, Popups are unreliable, use Redirect
+      await signInWithRedirect(auth, googleProvider);
+    } else {
+      const result = await signInWithPopup(auth, googleProvider);
+      if (result.user) {
+        await handleUserAuthorisation(result.user);
+      }
     }
-    
-    router.push('/');
   } catch (err: any) {
     if (err.code === 'auth/network-request-failed') {
-      error.value = 'Network error: Please check your internet connection or disable ad-blockers/tracking protection and try again.';
+      error.value = 'Network error: Please check your connection.';
     } else {
       error.value = err.message;
     }
-  } finally {
     loading.value = false;
   }
 };
@@ -55,8 +78,9 @@ const handleGoogleLogin = async () => {
         <p class="text-gray-500 mt-2">Sign in to manage your inventory</p>
       </div>
 
-      <div v-if="error" class="mb-6 p-4 bg-red-50 border border-red-100 text-red-600 text-sm rounded-lg">
-        {{ error }}
+      <div v-if="error" class="mb-6 p-4 bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl flex items-start gap-3">
+        <component :is="AlertCircle" class="w-5 h-5 shrink-0" />
+        <p>{{ error }}</p>
       </div>
 
       <button 
