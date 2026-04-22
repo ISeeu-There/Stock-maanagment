@@ -2,10 +2,11 @@
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { auth, googleProvider, db } from '../firebase';
-import { signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { Package, AlertCircle } from 'lucide-vue-next';
 import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 
 const router = useRouter();
 const loading = ref(false);
@@ -48,20 +49,27 @@ const handleGoogleLogin = async () => {
     const isNative = Capacitor.isNativePlatform();
     
     if (isNative) {
-      // In native apps, Popups are unreliable, use Redirect
-      await signInWithRedirect(auth, googleProvider);
+      // NATIVE FLOW: No browser redirect!
+      const result = await FirebaseAuthentication.signInWithGoogle({
+        mode: 'none',
+      });
+      
+      if (result.user) {
+        // Link native user with Firebase JS SDK
+        const credential = GoogleAuthProvider.credential(result.credential?.idToken);
+        const userCredential = await signInWithCredential(auth, credential);
+        await handleUserAuthorisation(userCredential.user);
+      }
     } else {
+      // WEB FLOW: For development on PC
       const result = await signInWithPopup(auth, googleProvider);
       if (result.user) {
         await handleUserAuthorisation(result.user);
       }
     }
   } catch (err: any) {
-    if (err.code === 'auth/network-request-failed') {
-      error.value = 'Network error: Please check your connection.';
-    } else {
-      error.value = err.message;
-    }
+    console.error("Login error:", err);
+    error.value = err.message || 'Login failed. Please check your Firebase configuration and SHA-1 keys.';
     loading.value = false;
   }
 };
