@@ -55,8 +55,13 @@ Administrative control center.
 This app is ready to be built for Android/iOS using Capacitor.
 
 ### Setup Instructions:
-1. **Web Client ID**: Open `capacitor.config.ts` and replace `YOUR_WEB_CLIENT_ID_FROM_FIREBASE.apps.googleusercontent.com` with your real **Web Client ID** from the Firebase Console (Authentication > Sign-in method > Google).
-2. **SHA-1 Fingerprint**: For Google Login to work on Android, you must add your debug/release **SHA-1 fingerprint** to your Firebase Android app settings.
+1. **Web Client ID**: 
+   - Open `capacitor.config.ts`.
+   - Replace `YOUR_WEB_CLIENT_ID_FROM_FIREBASE.apps.googleusercontent.com` with your real **Web Client ID**.
+   - You find this in **Firebase Console > Authentication > Sign-in method > Google > Web SDK configuration**.
+2. **SHA-1 Fingerprint (MANDATORY)**: 
+   - For Google Login to work on a physical Android device, you must add your **SHA-1 fingerprint** to your Firebase Android app settings.
+   - You can get this by running `./gradlew signingReport` in the `android` folder of your project.
 3. **Build & Sync**:
    ```bash
    npm run build
