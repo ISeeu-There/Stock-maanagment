@@ -1,4 +1,4 @@
-package com.stockmaster.app;
+package com.stock.app;
 
 import com.getcapacitor.BridgeActivity;
 

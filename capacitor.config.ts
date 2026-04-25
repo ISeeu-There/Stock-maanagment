@@ -1,7 +1,7 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.stockmaster.app',
+  appId: 'com.stock.app',
   appName: 'StockMaster Pro',
   webDir: 'dist',
   server: {
