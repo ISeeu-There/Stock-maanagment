@@ -52,13 +52,20 @@ const handleGoogleLogin = async () => {
     
     router.push('/');
   } catch (err: any) {
-    console.error(err);
+    console.error('Login Error:', err);
     if (err.code === 'auth/network-request-failed') {
       error.value = 'Network error: Please check your internet connection.';
-    } else if (err.message && err.message.includes('GoogleAuth')) {
-      error.value = 'Google Login Error: ' + err.message;
+    } else if (typeof err === 'object') {
+      const code = err.code || err.status;
+      if (code === 12500 || code === '12500') {
+        error.value = 'Error 12500: Check your SHA-1 fingerprint in Firebase.';
+      } else if (code === 10 || code === '10') {
+        error.value = 'Error 10: Client ID configuration error.';
+      } else {
+        error.value = err.message || (JSON.stringify(err) === '{}' ? 'Login failed (check SHA-1)' : JSON.stringify(err));
+      }
     } else {
-      error.value = err.message || 'Login failed';
+      error.value = 'An unexpected error occurred.';
     }
   } finally {
     loading.value = false;
