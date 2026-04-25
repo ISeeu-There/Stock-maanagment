@@ -14,7 +14,9 @@ const error = ref('');
 
 onMounted(() => {
   if (Capacitor.isNativePlatform()) {
-    GoogleAuth.initialize();
+    GoogleAuth.initialize({
+      clientId: '627729765959-6i1k22sbvh1fonojlvcol3ftqhvh48po.apps.googleusercontent.com',
+    });
   }
 });
 

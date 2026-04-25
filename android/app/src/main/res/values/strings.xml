@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">StockMaster Pro</string>
     <string name="title_activity_main">StockMaster Pro</string>
-    <string name="package_name">com.stockmaster.app</string>
-    <string name="custom_url_scheme">com.stockmaster.app</string>
+    <string name="package_name">com.stock.app</string>
+    <string name="custom_url_scheme">com.stock.app</string>
+    <string name="server_client_id">627729765959-6i1k22sbvh1fonojlvcol3ftqhvh48po.apps.googleusercontent.com</string>
 </resources>
