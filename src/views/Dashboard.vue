@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { db } from '../firebase';
+import { useI18n } from 'vue-i18n';
+import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, orderBy, limit, onSnapshot, where } from 'firebase/firestore';
 import { ArrowUpRight, ArrowDownRight, AlertTriangle, Clock, TrendingUp, Package, Bell } from 'lucide-vue-next';
 
+const { t, locale } = useI18n();
 const transactions = ref<any[]>([]);
 const products = ref<any[]>([]);
 const loading = ref(true);
@@ -13,12 +15,17 @@ onMounted(() => {
   const qTransactions = query(collection(db, 'transactions'), orderBy('date', 'desc'), limit(10));
   onSnapshot(qTransactions, (snapshot) => {
     transactions.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  }, (error) => {
+    handleFirestoreError(error, OperationType.GET, 'transactions');
   });
 
   // Listen to products for notifications
   const qProducts = query(collection(db, 'products'));
   onSnapshot(qProducts, (snapshot) => {
     products.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    loading.value = false;
+  }, (error) => {
+    handleFirestoreError(error, OperationType.GET, 'products');
     loading.value = false;
   });
 });
@@ -46,7 +53,7 @@ const stats = computed(() => {
 });
 
 const formatDate = (dateStr: string) => {
-  return new Date(dateStr).toLocaleDateString('en-US', {
+  return new Date(dateStr).toLocaleDateString(locale.value, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -56,7 +63,7 @@ const formatDate = (dateStr: string) => {
 </script>
 
 <template>
-  <div class="space-y-8">
+  <div class="space-y-8" :class="{ 'font-arabic': locale === 'ar' }">
     <!-- Stats Grid -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
       <div class="bg-white p-6 rounded-2xl border border-[#E5E5E5] shadow-sm">
@@ -64,10 +71,9 @@ const formatDate = (dateStr: string) => {
           <div class="p-2 bg-blue-50 rounded-lg text-blue-600">
             <component :is="Package" class="w-6 h-6" />
           </div>
-          <span class="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded-full">Total Items</span>
+          <span class="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded-full">{{ t('dashboard.totalProducts') }}</span>
         </div>
         <h3 class="text-2xl font-bold">{{ products.length }}</h3>
-        <p class="text-sm text-gray-500 mt-1">Unique products in catalog</p>
       </div>
 
       <div class="bg-white p-6 rounded-2xl border border-[#E5E5E5] shadow-sm">
@@ -75,10 +81,9 @@ const formatDate = (dateStr: string) => {
           <div class="p-2 bg-green-50 rounded-lg text-green-600">
             <component :is="TrendingUp" class="w-6 h-6" />
           </div>
-          <span class="text-xs font-medium text-green-600 bg-green-50 px-2 py-1 rounded-full">Inventory Value</span>
+          <span class="text-xs font-medium text-green-600 bg-green-50 px-2 py-1 rounded-full">{{ t('dashboard.revenue') }}</span>
         </div>
-        <h3 class="text-2xl font-bold">${{ stats.totalValue.toLocaleString() }}</h3>
-        <p class="text-sm text-gray-500 mt-1">Estimated total value</p>
+        <h3 class="text-2xl font-bold">{{ stats.totalValue.toLocaleString() }} د.ج</h3>
       </div>
 
       <div class="bg-white p-6 rounded-2xl border border-[#E5E5E5] shadow-sm">
@@ -86,10 +91,10 @@ const formatDate = (dateStr: string) => {
           <div class="p-2 bg-orange-50 rounded-lg text-orange-600">
             <component :is="AlertTriangle" class="w-6 h-6" />
           </div>
-          <span class="text-xs font-medium text-orange-600 bg-orange-50 px-2 py-1 rounded-full">Alerts</span>
+          <span class="text-xs font-medium text-orange-600 bg-orange-50 px-2 py-1 rounded-full">{{ t('dashboard.alerts') }}</span>
         </div>
         <h3 class="text-2xl font-bold">{{ lowStockProducts.length + nearExpiryProducts.length }}</h3>
-        <p class="text-sm text-gray-500 mt-1">Issues requiring attention</p>
+        <p class="text-sm text-gray-500 mt-1">{{ t('dashboard.issuesTitle') }}</p>
       </div>
     </div>
 
@@ -98,11 +103,11 @@ const formatDate = (dateStr: string) => {
       <div class="space-y-6">
         <h3 class="text-lg font-bold flex items-center gap-2">
           <component :is="Bell" class="w-5 h-5 text-orange-600" />
-          Critical Notifications
+          {{ t('dashboard.notifications') }}
         </h3>
         
         <div v-if="lowStockProducts.length === 0 && nearExpiryProducts.length === 0" class="bg-white p-8 rounded-2xl border border-[#E5E5E5] text-center">
-          <p class="text-gray-500">All systems clear. No alerts at this time.</p>
+          <p class="text-gray-500">{{ t('dashboard.noAlerts') }}</p>
         </div>
 
         <div v-else class="space-y-3">
@@ -112,8 +117,8 @@ const formatDate = (dateStr: string) => {
               <component :is="AlertTriangle" class="w-5 h-5" />
             </div>
             <div class="flex-1">
-              <p class="font-medium text-orange-900">{{ product.name }} is low on stock</p>
-              <p class="text-sm text-orange-700">Current: {{ product.stock }} | Min: {{ product.minStock }}</p>
+              <p class="font-medium text-orange-900">{{ t('dashboard.lowStock', { name: product.name }) }}</p>
+              <p class="text-sm text-orange-700">{{ t('common.quantity') }}: {{ product.stock }} | {{ t('common.min') }}: {{ product.minStock }}</p>
             </div>
           </div>
 
@@ -123,8 +128,8 @@ const formatDate = (dateStr: string) => {
               <component :is="Clock" class="w-5 h-5" />
             </div>
             <div class="flex-1">
-              <p class="font-medium text-red-900">{{ product.name }} is nearing expiry</p>
-              <p class="text-sm text-red-700">Expires on: {{ formatDate(product.endDate) }}</p>
+              <p class="font-medium text-red-900">{{ t('dashboard.nearExpiry', { name: product.name }) }}</p>
+              <p class="text-sm text-red-700">{{ t('common.date') }}: {{ formatDate(product.endDate) }}</p>
             </div>
           </div>
         </div>
@@ -134,22 +139,22 @@ const formatDate = (dateStr: string) => {
       <div class="space-y-6">
         <h3 class="text-lg font-bold flex items-center gap-2">
           <component :is="TrendingUp" class="w-5 h-5 text-blue-600" />
-          Recent Transactions
+          {{ t('dashboard.recentTransactions') }}
         </h3>
         
-        <div class="bg-white rounded-2xl border border-[#E5E5E5] overflow-hidden shadow-sm">
-          <table class="w-full text-left">
+        <div class="bg-white rounded-2xl border border-[#E5E5E5] shadow-sm overflow-x-auto">
+          <table class="w-full text-left min-w-[500px]">
             <thead class="bg-gray-50 border-b border-[#E5E5E5]">
               <tr>
-                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Product</th>
-                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Type</th>
-                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Qty</th>
-                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Date</th>
+                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ t('common.name') }}</th>
+                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ t('common.type') }}</th>
+                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ t('common.qty') }}</th>
+                <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ t('common.date') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[#E5E5E5]">
               <tr v-for="tx in transactions" :key="tx.id" class="hover:bg-gray-50 transition-colors">
-                <td class="px-6 py-4 font-medium">{{ products.find(p => p.id === tx.productId)?.name || 'Unknown' }}</td>
+                <td class="px-6 py-4 font-medium">{{ products.find(p => p.id === tx.productId)?.name || t('common.unknown') }}</td>
                 <td class="px-6 py-4">
                   <span :class="tx.type === 'in' ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'" class="px-2 py-1 rounded-full text-xs font-medium capitalize">
                     {{ tx.type }}
@@ -159,7 +164,7 @@ const formatDate = (dateStr: string) => {
                 <td class="px-6 py-4 text-xs text-gray-400">{{ formatDate(tx.date) }}</td>
               </tr>
               <tr v-if="transactions.length === 0">
-                <td colspan="4" class="px-6 py-12 text-center text-gray-500">No transactions recorded yet.</td>
+                <td colspan="4" class="px-6 py-12 text-center text-gray-500">{{ t('dashboard.noTransactions') }}</td>
               </tr>
             </tbody>
           </table>

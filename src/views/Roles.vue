@@ -1,51 +1,64 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { db } from '../firebase';
+import { useI18n } from 'vue-i18n';
+import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, onSnapshot, doc, updateDoc, setDoc } from 'firebase/firestore';
 import { ShieldCheck, UserPlus, Shield, CheckCircle2, XCircle } from 'lucide-vue-next';
 
+const { t } = useI18n();
 const users = ref<any[]>([]);
 const loading = ref(true);
 
 const roles = ['admin', 'manager', 'staff'];
 const permissions = [
-  { id: 'manage_products', label: 'Manage Products' },
-  { id: 'manage_contacts', label: 'Manage Contacts' },
-  { id: 'manage_orders', label: 'Manage Orders' },
-  { id: 'manage_roles', label: 'Manage Roles' },
-  { id: 'view_reports', label: 'View Reports' }
+  { id: 'manage_products', label: 'permissions.manage_products' },
+  { id: 'manage_contacts', label: 'permissions.manage_contacts' },
+  { id: 'manage_orders', label: 'permissions.manage_orders' },
+  { id: 'manage_roles', label: 'permissions.manage_roles' },
+  { id: 'view_reports', label: 'permissions.view_reports' }
 ];
 
 onMounted(() => {
   onSnapshot(collection(db, 'users'), (snapshot) => {
     users.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     loading.value = false;
+  }, (error) => {
+    handleFirestoreError(error, OperationType.LIST, 'users');
+    loading.value = false;
   });
 });
 
 const updateRole = async (userId: string, role: string) => {
-  let newPermissions: string[] = [];
-  if (role === 'admin') {
-    newPermissions = ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports'];
-  } else if (role === 'manager') {
-    newPermissions = ['manage_products', 'manage_contacts', 'manage_orders', 'view_reports'];
-  } else {
-    newPermissions = ['manage_orders', 'view_reports'];
+  try {
+    let newPermissions: string[] = [];
+    if (role === 'admin') {
+      newPermissions = ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports'];
+    } else if (role === 'manager') {
+      newPermissions = ['manage_products', 'manage_contacts', 'manage_orders', 'view_reports'];
+    } else {
+      newPermissions = ['manage_orders', 'view_reports'];
+    }
+    
+    await updateDoc(doc(db, 'users', userId), { 
+      role,
+      permissions: newPermissions
+    });
+  } catch (err: any) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${userId}`);
   }
-  
-  await updateDoc(doc(db, 'users', userId), { 
-    role,
-    permissions: newPermissions
-  });
 };
 
 const togglePermission = async (user: any, permissionId: string) => {
-  const currentPermissions = user.permissions || [];
-  const newPermissions = currentPermissions.includes(permissionId)
-    ? currentPermissions.filter((p: string) => p !== permissionId)
-    : [...currentPermissions, permissionId];
-  
-  await updateDoc(doc(db, 'users', user.id), { permissions: newPermissions });
+  try {
+    const currentPermissions = user.permissions || [];
+    const newPermissions = currentPermissions.includes(permissionId)
+      ? currentPermissions.filter((p: string) => p !== permissionId)
+      : [...currentPermissions, permissionId];
+    
+    await updateDoc(doc(db, 'users', user.id), { permissions: newPermissions });
+  } catch (err: any) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${user.id}`);
+  }
 };
 </script>
 
@@ -57,18 +70,18 @@ const togglePermission = async (user: any, permissionId: string) => {
           <component :is="ShieldCheck" class="w-8 h-8" />
         </div>
         <div>
-          <h2 class="text-2xl font-bold">User Roles & Permissions</h2>
-          <p class="text-gray-500">Manage access levels for your team members</p>
+          <h2 class="text-2xl font-bold">{{ t('nav.roles') }}</h2>
+          <p class="text-gray-500">{{ t('roles.subtitle') }}</p>
         </div>
       </div>
 
-      <div class="overflow-hidden border border-[#E5E5E5] rounded-2xl">
-        <table class="w-full text-left">
+      <div class="overflow-x-auto border border-[#E5E5E5] rounded-2xl">
+        <table class="w-full text-left min-w-[800px]">
           <thead class="bg-gray-50 border-b border-[#E5E5E5]">
             <tr>
-              <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">User</th>
-              <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">Role</th>
-              <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">Permissions</th>
+              <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">{{ t('common.email') }}</th>
+              <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">{{ t('common.role') }}</th>
+              <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">{{ t('common.permissions') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[#E5E5E5]">
@@ -90,7 +103,7 @@ const togglePermission = async (user: any, permissionId: string) => {
                   @change="updateRole(user.id, ($event.target as HTMLSelectElement).value)"
                   class="px-3 py-1.5 bg-white border border-[#E5E5E5] rounded-lg text-sm font-medium outline-none focus:ring-2 focus:ring-orange-500"
                 >
-                  <option v-for="role in roles" :key="role" :value="role">{{ role.charAt(0).toUpperCase() + role.slice(1) }}</option>
+                  <option v-for="role in roles" :key="role" :value="role">{{ t(`roles.${role}`) }}</option>
                 </select>
               </td>
               <td class="px-6 py-6">
@@ -104,7 +117,7 @@ const togglePermission = async (user: any, permissionId: string) => {
                   >
                     <component :is="CheckCircle2" v-if="user.permissions?.includes(perm.id)" class="w-3 h-3" />
                     <component :is="XCircle" v-else class="w-3 h-3" />
-                    {{ perm.label }}
+                    {{ t(perm.label) }}
                   </button>
                 </div>
               </td>
@@ -113,7 +126,7 @@ const togglePermission = async (user: any, permissionId: string) => {
               <td colspan="3" class="px-6 py-12 text-center text-gray-500">
                 <div class="flex flex-col items-center gap-2">
                   <component :is="Shield" class="w-12 h-12 text-gray-200" />
-                  <p>No users found in the database.</p>
+                  <p>{{ t('common.noUsers') }}</p>
                 </div>
               </td>
             </tr>
@@ -125,18 +138,16 @@ const togglePermission = async (user: any, permissionId: string) => {
     <!-- Role Definitions Guide -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
       <div v-for="role in roles" :key="role" class="p-6 bg-white rounded-2xl border border-[#E5E5E5] shadow-sm">
-        <h4 class="font-bold text-lg mb-2 capitalize">{{ role }}</h4>
+        <h4 class="font-bold text-lg mb-2 capitalize">{{ t(`roles.${role}`) }}</h4>
         <p class="text-sm text-gray-500 mb-4">
-          {{ role === 'admin' ? 'Full access to all system features and settings.' : 
-             role === 'manager' ? 'Can manage inventory and orders but cannot change system settings.' : 
-             'Can view inventory and process orders.' }}
+          {{ t(`roles.${role}Desc`) }}
         </p>
         <div class="space-y-2">
           <div v-for="perm in permissions" :key="perm.id" class="flex items-center gap-2 text-xs">
             <component :is="CheckCircle2" v-if="(role === 'admin') || (role === 'manager' && perm.id !== 'manage_roles') || (role === 'staff' && ['manage_orders', 'view_reports'].includes(perm.id))" class="w-3 h-3 text-green-500" />
             <component :is="XCircle" v-else class="w-3 h-3 text-gray-300" />
             <span :class="(role === 'admin') || (role === 'manager' && perm.id !== 'manage_roles') || (role === 'staff' && ['manage_orders', 'view_reports'].includes(perm.id)) ? 'text-gray-700' : 'text-gray-400'">
-              {{ perm.label }}
+              {{ t(perm.label) }}
             </span>
           </div>
         </div>

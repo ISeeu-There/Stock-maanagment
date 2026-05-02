@@ -1,15 +1,38 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { auth, db } from './firebase';
+import { useI18n } from 'vue-i18n';
+import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { LayoutDashboard, Package, Users, ShoppingCart, ShieldCheck, LogOut, Bell } from 'lucide-vue-next';
+import { LayoutDashboard, Package, Users, ShoppingCart, ShieldCheck, LogOut, Bell, Menu, X, Languages } from 'lucide-vue-next';
 
 const router = useRouter();
+const { t, locale } = useI18n();
 const user = ref(auth.currentUser);
 const userProfile = ref<any>(null);
 const isAuthReady = ref(false);
+const isMobileMenuOpen = ref(false);
+
+const toggleMobileMenu = () => {
+  isMobileMenuOpen.value = !isMobileMenuOpen.value;
+};
+
+const closeMobileMenu = () => {
+  isMobileMenuOpen.value = false;
+};
+
+const setLocale = (lang: string) => {
+  locale.value = lang;
+  localStorage.setItem('locale', lang);
+};
+
+// Handle RTL and language attributes
+watch(locale, (newLocale) => {
+  const dir = newLocale === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.dir = dir;
+  document.documentElement.lang = newLocale;
+}, { immediate: true });
 
 onMounted(() => {
   onAuthStateChanged(auth, (u) => {
@@ -44,36 +67,53 @@ const handleLogout = async () => {
 </script>
 
 <template>
-  <div v-if="isAuthReady" class="min-h-screen bg-[#F5F5F5] font-sans text-[#141414]">
-    <!-- Navigation -->
-    <nav v-if="user" class="fixed left-0 top-0 h-full w-64 bg-white border-r border-[#E5E5E5] z-50">
-      <div class="p-6 border-bottom border-[#E5E5E5]">
+  <div v-if="isAuthReady" class="min-h-screen bg-[#F5F5F5] font-sans text-[#141414] overflow-x-hidden">
+    <!-- Mobile Overlay -->
+    <div 
+      v-if="user && isMobileMenuOpen" 
+      class="fixed inset-0 bg-black/50 z-[55] lg:hidden"
+      @click="closeMobileMenu"
+    ></div>
+
+    <!-- Navigation Sidebar -->
+    <nav 
+      v-if="user" 
+      class="fixed h-full w-64 bg-white border-x border-[#E5E5E5] z-[60] transition-transform duration-300 lg:translate-x-0"
+      :class="[
+        isMobileMenuOpen ? 'translate-x-0' : (locale === 'ar' ? 'translate-x-full' : '-translate-x-full'),
+        locale === 'ar' ? 'right-0' : 'left-0'
+      ]"
+    >
+      <div class="p-6 border-b border-[#E5E5E5] flex items-center justify-between">
         <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
           <component :is="Package" class="w-6 h-6 text-orange-600" />
           StockMaster
         </h1>
+        <button @click="closeMobileMenu" class="lg:hidden p-2 hover:bg-gray-100 rounded-lg">
+          <component :is="X" class="w-6 h-6 text-gray-500" />
+        </button>
       </div>
       
       <div class="mt-6 px-4 space-y-1">
-        <router-link to="/" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'dashboard' }">
+        <router-link to="/" @click="closeMobileMenu" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'dashboard' }">
           <component :is="LayoutDashboard" class="w-5 h-5" />
-          Dashboard
+          {{ t('nav.dashboard') }}
         </router-link>
-        <router-link v-if="hasPermission('manage_products')" to="/products" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'products' }">
+        <router-link v-if="hasPermission('manage_products')" to="/products" @click="closeMobileMenu" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'products' }">
           <component :is="Package" class="w-5 h-5" />
-          Products
+          {{ t('nav.products') }}
         </router-link>
-        <router-link v-if="hasPermission('manage_contacts')" to="/contacts" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'contacts' }">
+        <router-link v-if="hasPermission('manage_contacts')" to="/contacts" @click="closeMobileMenu" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'contacts' }">
           <component :is="Users" class="w-5 h-5" />
-          Contacts
+          {{ t('nav.contacts') }}
         </router-link>
-        <router-link v-if="hasPermission('manage_orders')" to="/orders" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'orders' }">
+        <router-link v-if="hasPermission('manage_orders')" to="/orders" @click="closeMobileMenu" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'orders' }">
           <component :is="ShoppingCart" class="w-5 h-5" />
-          Orders
+          {{ t('nav.orders') }}
         </router-link>
-        <router-link v-if="hasPermission('manage_roles')" to="/roles" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'roles' }">
+        <router-link v-if="hasPermission('manage_roles')" to="/roles" @click="closeMobileMenu" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'roles' }">
           <component :is="ShieldCheck" class="w-5 h-5" />
-          Roles
+          {{ t('nav.roles') }}
         </router-link>
       </div>
 
@@ -88,24 +128,48 @@ const handleLogout = async () => {
         </div>
         <button @click="handleLogout" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-red-50 text-red-600 transition-colors">
           <component :is="LogOut" class="w-5 h-5" />
-          Logout
+          {{ t('nav.logout') }}
         </button>
       </div>
     </nav>
 
     <!-- Main Content -->
-    <main :class="{ 'pl-64': user }" class="min-h-screen">
-      <header v-if="user" class="h-16 bg-white border-b border-[#E5E5E5] flex items-center justify-between px-8 sticky top-0 z-40">
-        <h2 class="text-lg font-medium capitalize">{{ $route.name }}</h2>
+    <main :class="[{ 'lg:pl-64': user && locale !== 'ar', 'lg:pr-64': user && locale === 'ar' }]" class="min-h-screen transition-all duration-300">
+      <header v-if="user" class="h-16 bg-white border-b border-[#E5E5E5] flex items-center justify-between px-4 md:px-8 sticky top-0 z-40">
         <div class="flex items-center gap-4">
+          <button @click="toggleMobileMenu" class="lg:hidden p-2 hover:bg-[#F5F5F5] rounded-lg">
+            <component :is="Menu" class="w-6 h-6 text-gray-500" />
+          </button>
+          <h2 class="text-lg font-medium capitalize">{{ t('nav.' + ($route.name?.toString() || 'dashboard')) }}</h2>
+        </div>
+        <div class="flex items-center gap-2 md:gap-4">
+          <!-- Language Selector -->
+          <div class="flex items-center bg-gray-50 rounded-lg p-1 border border-gray-200">
+            <button 
+              @click="setLocale('en')" 
+              class="px-2 py-1 text-xs font-semibold rounded transition-all"
+              :class="locale === 'en' ? 'bg-white shadow-sm text-orange-600' : 'text-gray-500 hover:text-gray-700'"
+            >EN</button>
+            <button 
+              @click="setLocale('fr')" 
+              class="px-2 py-1 text-xs font-semibold rounded transition-all"
+              :class="locale === 'fr' ? 'bg-white shadow-sm text-orange-600' : 'text-gray-500 hover:text-gray-700'"
+            >FR</button>
+            <button 
+              @click="setLocale('ar')" 
+              class="px-2 py-1 text-xs font-semibold rounded transition-all"
+              :class="locale === 'ar' ? 'bg-white shadow-sm text-orange-600 font-arabic' : 'text-gray-500 hover:text-gray-700 font-arabic text-sm'"
+            >عربي</button>
+          </div>
+
           <button class="p-2 hover:bg-[#F5F5F5] rounded-full relative">
-            <component :is="Bell" class="w-5 h-5" />
-            <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+            <component :is="Bell" class="w-5 h-5 text-gray-500" />
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
           </button>
         </div>
       </header>
       
-      <div class="p-8">
+      <div class="p-4 md:p-8">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />
@@ -121,6 +185,16 @@ const handleLogout = async () => {
 </template>
 
 <style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+
+.font-arabic {
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+
+[dir="rtl"] .font-arabic {
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.2s ease;

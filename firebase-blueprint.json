@@ -83,10 +83,21 @@
         "permissions": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["email", "role"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product category",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
     }
   },
   "firestore": {
     "/products/{productId}": { "schema": "Product", "description": "Inventory products" },
+    "/categories/{categoryId}": { "schema": "Category", "description": "Product categories" },
     "/contacts/{contactId}": { "schema": "Contact", "description": "Clients and suppliers" },
     "/transactions/{transactionId}": { "schema": "Transaction", "description": "Stock movements" },
     "/orders/{orderId}": { "schema": "Order", "description": "Bon de commande records" },

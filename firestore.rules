@@ -115,8 +115,12 @@ service cloud.firestore {
 
     match /products/{productId} {
       allow read: if isAuthenticated();
-      allow create, update: if hasPermission('manage_products');
-      allow delete: if isAdmin();
+      allow create, update, delete: if hasPermission('manage_products');
+    }
+
+    match /categories/{categoryId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if hasPermission('manage_products');
     }
 
     match /contacts/{contactId} {
