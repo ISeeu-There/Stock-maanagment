@@ -57,17 +57,22 @@ This app is ready to be built for Android/iOS using Capacitor.
 ### Setup Instructions:
 1. **Web Client ID**: 
    - Open `capacitor.config.ts`.
-   - Replace `YOUR_WEB_CLIENT_ID_FROM_FIREBASE.apps.googleusercontent.com` with your real **Web Client ID**.
-   - You find this in **Firebase Console > Authentication > Sign-in method > Google > Web SDK configuration**.
+   - Your Web Client ID is already set to: `627729765959-6i1k22sbvh1fonojlvcol3ftqhvh48po.apps.googleusercontent.com`.
 2. **SHA-1 Fingerprint (MANDATORY)**: 
    - For Google Login to work on a physical Android device, you must add your **SHA-1 fingerprint** to your Firebase Android app settings.
-   - You can get this by running `./gradlew signingReport` in the `android` folder of your project.
+   - **On Windows**: Open a terminal, go into the `android` folder, and run: `.\gradlew signingReport` (with a backslash).
+   - **On Mac/Linux**: Open a terminal, go into the `android` folder, and run: `./gradlew signingReport`
+   - Search for the **SHA1** fingerprint in the output (usually under the `debug` variant) and add it to your Android App in the Firebase Console.
 3. **Build & Sync**:
    ```bash
    npm run build
    npx cap sync
-   npx cap open android
    ```
+
+### 🔧 Troubleshooting Mobile Login
+- **Error 10**: This usually means the **Client ID** is wrong. Ensure you are using the **Web Client ID** (not Android Client ID) in `capacitor.config.ts`. Also, verify that your `appId` (`com.stockmaster.app`) matches the package name in Firebase.
+- **Error 12500**: This is typically a **SHA-1 Fingerprint** mismatch. Make sure you added the SHA-1 from `./gradlew signingReport` to your Android app settings in the Firebase Console.
+- **"Something went wrong"**: Check the logs in Android Studio. It's usually one of the above.
 
 ## 🛠 Technical Stack
 - **Frontend**: Vue.js 3 (Composition API), Vite, Tailwind CSS.

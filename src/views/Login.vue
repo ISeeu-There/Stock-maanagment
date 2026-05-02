@@ -1,73 +1,30 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { auth, googleProvider, db } from '../firebase';
-import { signInWithPopup, signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { Package } from 'lucide-vue-next';
-import { Capacitor } from '@capacitor/core';
-import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
+import { auth } from '../firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { Package, Mail, Lock, LogIn } from 'lucide-vue-next';
 
 const router = useRouter();
+const email = ref('');
+const password = ref('');
 const loading = ref(false);
 const error = ref('');
 
-onMounted(() => {
-  if (Capacitor.isNativePlatform()) {
-    GoogleAuth.initialize({
-      clientId: '627729765959-6i1k22sbvh1fonojlvcol3ftqhvh48po.apps.googleusercontent.com',
-    });
-  }
-});
-
-const handleGoogleLogin = async () => {
+const handleLogin = async () => {
   loading.value = true;
   error.value = '';
   try {
-    let user;
-    
-    if (Capacitor.isNativePlatform()) {
-      // Native Mobile Login
-      const googleUser = await GoogleAuth.signIn();
-      const credential = GoogleAuthProvider.credential(googleUser.authentication.idToken);
-      const result = await signInWithCredential(auth, credential);
-      user = result.user;
-    } else {
-      // Web Login
-      const result = await signInWithPopup(auth, googleProvider);
-      user = result.user;
-    }
-    
-    // Check if user document exists, if not create it
-    const userDocRef = doc(db, 'users', user.uid);
-    const userDoc = await getDoc(userDocRef);
-    
-    if (!userDoc.exists()) {
-      await setDoc(userDocRef, {
-        email: user.email,
-        role: user.email === 'hhhhassem@gmail.com' ? 'admin' : 'staff',
-        permissions: user.email === 'hhhhassem@gmail.com' ? 
-          ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports'] : 
-          ['manage_orders', 'view_reports']
-      });
-    }
-    
+    await signInWithEmailAndPassword(auth, email.value, password.value);
     router.push('/');
   } catch (err: any) {
     console.error('Login Error:', err);
-    if (err.code === 'auth/network-request-failed') {
+    if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+      error.value = 'Invalid email or password.';
+    } else if (err.code === 'auth/network-request-failed') {
       error.value = 'Network error: Please check your internet connection.';
-    } else if (typeof err === 'object') {
-      const code = err.code || err.status;
-      if (code === 12500 || code === '12500') {
-        error.value = 'Error 12500: Check your SHA-1 fingerprint in Firebase.';
-      } else if (code === 10 || code === '10') {
-        error.value = 'Error 10: Client ID configuration error.';
-      } else {
-        error.value = err.message || (JSON.stringify(err) === '{}' ? 'Login failed (check SHA-1)' : JSON.stringify(err));
-      }
     } else {
-      error.value = 'An unexpected error occurred.';
+      error.value = err.message || 'Login failed';
     }
   } finally {
     loading.value = false;
@@ -76,13 +33,13 @@ const handleGoogleLogin = async () => {
 </script>
 
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-[#F5F5F5] px-4">
+  <div class="min-h-screen flex items-center justify-center bg-[#F5F5F5] px-4 font-sans">
     <div class="max-w-md w-full bg-white rounded-2xl shadow-sm border border-[#E5E5E5] p-8">
       <div class="text-center mb-8">
         <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-orange-50 mb-4">
           <component :is="Package" class="w-8 h-8 text-orange-600" />
         </div>
-        <h1 class="text-2xl font-bold tracking-tight">Welcome to StockMaster</h1>
+        <h1 class="text-2xl font-bold tracking-tight">StockMaster Pro</h1>
         <p class="text-gray-500 mt-2">Sign in to manage your inventory</p>
       </div>
 
@@ -90,14 +47,50 @@ const handleGoogleLogin = async () => {
         {{ error }}
       </div>
 
-      <button 
-        @click="handleGoogleLogin"
-        :disabled="loading"
-        class="w-full flex items-center justify-center gap-3 px-6 py-3 bg-white border border-[#E5E5E5] rounded-xl font-medium hover:bg-gray-50 transition-all active:scale-[0.98] disabled:opacity-50"
-      >
-        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-5 h-5" alt="Google" />
-        Continue with Google
-      </button>
+      <form @submit.prevent="handleLogin" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+          <div class="relative">
+            <component :is="Mail" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input 
+              v-model="email"
+              type="email" 
+              required
+              class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-[#E5E5E5] rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+              placeholder="name@example.com"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+          <div class="relative">
+            <component :is="Lock" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input 
+              v-model="password"
+              type="password" 
+              required
+              class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-[#E5E5E5] rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+              placeholder="••••••••"
+            />
+          </div>
+        </div>
+
+        <button 
+          type="submit"
+          :disabled="loading"
+          class="w-full flex items-center justify-center gap-2 px-6 py-3 bg-orange-600 text-white rounded-xl font-semibold hover:bg-orange-700 transition-all active:scale-[0.98] disabled:opacity-50 mt-2"
+        >
+          <component :is="LogIn" class="w-5 h-5" v-if="!loading" />
+          <span v-if="loading">Signing in...</span>
+          <span v-else>Sign In</span>
+        </button>
+      </form>
+
+      <div class="mt-8 text-center text-sm">
+        <span class="text-gray-500">Don't have an account? </span>
+        <button @click="router.push('/register')" class="text-orange-600 font-semibold hover:underline">Register Now</button>
+      </div>
 
       <p class="mt-8 text-center text-xs text-gray-400">
         By continuing, you agree to our Terms of Service and Privacy Policy.
@@ -105,3 +98,4 @@ const handleGoogleLogin = async () => {
     </div>
   </div>
 </template>
+

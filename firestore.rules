@@ -104,7 +104,11 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow create: if isAuthenticated() && (
+        (request.auth.uid == userId && 
+         (request.resource.data.email == "hhhhassem@gmail.com" ? request.resource.data.role == "admin" : request.resource.data.role == "staff")
+        ) || isAdmin()
+      );
       allow update: if isAdmin();
       allow delete: if isAdmin();
     }
