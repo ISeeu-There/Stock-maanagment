@@ -3,7 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, serverTimestamp } from 'firebase/firestore';
-import { Plus, Search, Edit2, Trash2, X, Calendar, Tag, ChevronDown } from 'lucide-vue-next';
+import { Plus, Search, Edit2, Trash2, X, Calendar, Tag, ChevronDown, CheckCircle2, AlertTriangle } from 'lucide-vue-next';
 
 const { t } = useI18n();
 const products = ref<any[]>([]);
@@ -12,10 +12,23 @@ const showModal = ref(false);
 const showCategoryModal = ref(false);
 const editingProduct = ref<any>(null);
 const searchQuery = ref('');
+const categorySearchQuery = ref('');
+const isCategoryDropdownOpen = ref(false);
 const deleteConfirmId = ref<string | null>(null);
+const categoryToDeleteId = ref<string | null>(null);
 const isDeleting = ref(false);
+const isDeletingCategory = ref(false);
+const notification = ref<{ type: 'success' | 'error', message: string } | null>(null);
+
+const showNotification = (type: 'success' | 'error', message: string) => {
+  notification.value = { type, message };
+  setTimeout(() => {
+    notification.value = null;
+  }, 3000);
+};
 
 const newCategoryName = ref('');
+const editingCategory = ref<any>(null);
 
 const form = ref({
   name: '',
@@ -24,6 +37,7 @@ const form = ref({
   stock: 0,
   minStock: 5,
   price: 0,
+  purchasePrice: 0,
   startDate: new Date().toISOString().split('T')[0],
   endDate: '',
   promotion: { active: false, discount: 0, endDate: '' }
@@ -46,15 +60,47 @@ onMounted(() => {
 const handleAddCategory = async () => {
   if (!newCategoryName.value.trim()) return;
   try {
-    await addDoc(collection(db, 'categories'), {
-      name: newCategoryName.value.trim(),
-      createdAt: serverTimestamp()
-    });
+    if (editingCategory.value) {
+      await updateDoc(doc(db, 'categories', editingCategory.value.id), {
+        name: newCategoryName.value.trim()
+      });
+      editingCategory.value = null;
+    } else {
+      await addDoc(collection(db, 'categories'), {
+        name: newCategoryName.value.trim(),
+        createdAt: serverTimestamp()
+      });
+    }
     newCategoryName.value = '';
-    showCategoryModal.value = false;
+    showNotification('success', t('common.success'));
   } catch (err: any) {
-    handleFirestoreError(err, OperationType.CREATE, 'categories');
+    showNotification('error', t('common.error'));
+    handleFirestoreError(err, editingCategory.value ? OperationType.UPDATE : OperationType.CREATE, 'categories');
   }
+};
+
+const handleDeleteCategory = async (id: string) => {
+  try {
+    isDeletingCategory.value = true;
+    await deleteDoc(doc(db, 'categories', id));
+    categoryToDeleteId.value = null;
+    showNotification('success', t('common.success'));
+  } catch (err: any) {
+    showNotification('error', t('common.error'));
+    handleFirestoreError(err, OperationType.DELETE, `categories/${id}`);
+  } finally {
+    isDeletingCategory.value = false;
+  }
+};
+
+const startEditCategory = (cat: any) => {
+  editingCategory.value = cat;
+  newCategoryName.value = cat.name;
+};
+
+const cancelEditCategory = () => {
+  editingCategory.value = null;
+  newCategoryName.value = '';
 };
 
 const openModal = (product: any = null) => {
@@ -70,6 +116,7 @@ const openModal = (product: any = null) => {
       stock: 0,
       minStock: 5,
       price: 0,
+      purchasePrice: 0,
       startDate: new Date().toISOString().split('T')[0],
       endDate: '',
       promotion: { active: false, discount: 0, endDate: '' }
@@ -87,7 +134,9 @@ const handleSubmit = async () => {
       await addDoc(collection(db, 'products'), productData);
     }
     showModal.value = false;
+    showNotification('success', t('common.success'));
   } catch (err: any) {
+    showNotification('error', t('common.error'));
     handleFirestoreError(err, editingProduct.value ? OperationType.UPDATE : OperationType.CREATE, 'products');
   }
 };
@@ -99,8 +148,9 @@ const handleDelete = async (id: string | null) => {
     isDeleting.value = true;
     await deleteDoc(doc(db, 'products', id));
     deleteConfirmId.value = null;
+    showNotification('success', t('common.success'));
   } catch (err: any) {
-    alert('Delete failed: ' + err.message);
+    showNotification('error', t('common.error'));
     handleFirestoreError(err, OperationType.DELETE, `products/${id}`);
   } finally {
     isDeleting.value = false;
@@ -113,10 +163,35 @@ const filteredProducts = computed(() => {
     p.description.toLowerCase().includes(searchQuery.value.toLowerCase())
   );
 });
+
+const filteredCategories = computed(() => {
+  return categories.value.filter(c => 
+    c.name.toLowerCase().includes(categorySearchQuery.value.toLowerCase())
+  );
+});
+
+const selectCategory = (catName: string) => {
+  form.value.category = catName;
+  isCategoryDropdownOpen.value = false;
+  categorySearchQuery.value = '';
+};
 </script>
 
 <template>
   <div class="space-y-6">
+    <!-- Notification -->
+    <div v-if="notification" 
+      :class="[
+        'fixed top-4 right-4 z-[100] p-4 rounded-xl shadow-lg border animate-in slide-in-from-right duration-300',
+        notification.type === 'success' ? 'bg-green-50 border-green-100 text-green-700' : 'bg-red-50 border-red-100 text-red-700'
+      ]"
+    >
+      <div class="flex items-center gap-3">
+        <component :is="notification.type === 'success' ? CheckCircle2 : AlertTriangle" class="w-5 h-5" />
+        <p class="font-medium">{{ notification.message }}</p>
+      </div>
+    </div>
+
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="relative flex-1 max-w-md">
           <component :is="Search" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -168,7 +243,18 @@ const filteredProducts = computed(() => {
           </div>
           <div class="p-3 bg-gray-50 rounded-xl">
             <p class="text-xs text-gray-500 uppercase font-semibold">{{ t('common.price') }}</p>
-            <p class="text-xl font-bold">{{ product.price }} د.ج</p>
+            <p class="text-xl font-bold text-blue-600">{{ product.price }} د.ج</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div class="p-3 bg-gray-50 rounded-xl">
+            <p class="text-xs text-gray-500 uppercase font-semibold">{{ t('common.purchasePrice') }}</p>
+            <p class="text-lg font-bold text-gray-700">{{ product.purchasePrice || 0 }} د.ج</p>
+          </div>
+          <div class="p-3 bg-orange-50 rounded-xl border border-orange-100">
+            <p class="text-xs text-orange-600 uppercase font-semibold italic">{{ t('common.benefit') }}</p>
+            <p class="text-lg font-bold text-orange-700">+{{ (product.price - (product.purchasePrice || 0)).toFixed(2) }} د.ج</p>
           </div>
         </div>
 
@@ -205,18 +291,50 @@ const filteredProducts = computed(() => {
               <label class="text-sm font-semibold text-gray-700">{{ t('common.category') }}</label>
               <div class="flex gap-2">
                 <div class="relative flex-1">
-                  <select v-model="form.category" class="w-full appearance-none px-4 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500 bg-white pe-10">
-                    <option value="">{{ t('products.selectCategory') }}</option>
-                    <option v-for="cat in categories" :key="cat.id" :value="cat.name">{{ cat.name }}</option>
-                  </select>
-                  <div class="absolute inset-y-0 end-3 flex items-center pointer-events-none text-gray-400">
-                    <component :is="ChevronDown" class="w-4 h-4" />
+                  <div 
+                    @click="isCategoryDropdownOpen = !isCategoryDropdownOpen"
+                    class="w-full px-4 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500 bg-white flex items-center justify-between cursor-pointer"
+                  >
+                    <span :class="form.category ? 'text-gray-900' : 'text-gray-400'">
+                      {{ form.category || t('products.selectCategory') }}
+                    </span>
+                    <component :is="ChevronDown" class="w-4 h-4 text-gray-400 transition-transform" :class="isCategoryDropdownOpen ? 'rotate-180' : ''" />
                   </div>
+
+                  <!-- Custom Dropdown -->
+                  <div v-if="isCategoryDropdownOpen" class="absolute top-full left-0 right-0 mt-2 bg-white border border-[#E5E5E5] rounded-xl shadow-xl z-[100] p-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <input 
+                      v-model="categorySearchQuery"
+                      type="text"
+                      :placeholder="t('common.search')"
+                      class="w-full px-3 py-2 bg-gray-50 border border-transparent rounded-lg mb-2 text-sm outline-none focus:bg-white focus:border-orange-200"
+                      @click.stop
+                    />
+                    <div class="max-h-[200px] overflow-y-auto space-y-1">
+                      <button 
+                        type="button"
+                        v-for="cat in filteredCategories" 
+                        :key="cat.id"
+                        @click="selectCategory(cat.name)"
+                        class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center justify-between group"
+                      >
+                        {{ cat.name }}
+                        <CheckCircle2 v-if="form.category === cat.name" class="w-4 h-4 text-orange-600" />
+                      </button>
+                      <p v-if="filteredCategories.length === 0" class="text-xs text-gray-400 text-center py-4">{{ t('common.noResults') || 'No results' }}</p>
+                    </div>
+                  </div>
+                  <!-- Dropdown Overlay -->
+                  <div v-if="isCategoryDropdownOpen" class="fixed inset-0 z-[95]" @click="isCategoryDropdownOpen = false"></div>
                 </div>
-                <button type="button" @click="showCategoryModal = true" class="p-2 border border-orange-200 text-orange-600 rounded-xl hover:bg-orange-50 transition-all bg-white">
+                <button type="button" @click="showCategoryModal = true" class="p-2 border border-orange-200 text-orange-600 rounded-xl hover:bg-orange-50 transition-all bg-white relative z-10">
                   <Plus class="w-5 h-5" />
                 </button>
               </div>
+            </div>
+            <div class="space-y-2">
+              <label class="text-sm font-semibold text-gray-700">{{ t('common.purchasePrice') }} (د.ج)</label>
+              <input v-model.number="form.purchasePrice" type="number" step="0.01" required class="w-full px-4 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500" />
             </div>
             <div class="space-y-2">
               <label class="text-sm font-semibold text-gray-700">{{ t('common.price') }} (د.ج)</label>
@@ -312,21 +430,55 @@ const filteredProducts = computed(() => {
     <div v-if="showCategoryModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[90] flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl overflow-hidden animate-in zoom-in duration-200">
         <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between">
-          <h3 class="text-xl font-bold">{{ t('products.newCategory') }}</h3>
-          <button @click="showCategoryModal = false" class="p-2 hover:bg-gray-100 rounded-lg">
+          <h3 class="text-xl font-bold">{{ editingCategory ? t('products.editCategory') : t('products.newCategory') }}</h3>
+          <button @click="showCategoryModal = false; cancelEditCategory()" class="p-2 hover:bg-gray-100 rounded-lg">
             <X class="w-6 h-6" />
           </button>
         </div>
         <div class="p-6 space-y-4">
           <div class="space-y-2">
             <label class="text-sm font-semibold text-gray-700">{{ t('products.categoryName') }}</label>
-            <input v-model="newCategoryName" type="text" @keyup.enter="handleAddCategory" required class="w-full px-4 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500" />
+            <div class="flex gap-2">
+              <input v-model="newCategoryName" type="text" @keyup.enter="handleAddCategory" required class="flex-1 px-4 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500" />
+              <button v-if="editingCategory" @click="cancelEditCategory" class="p-2 border border-gray-200 rounded-xl hover:bg-gray-50">
+                <X class="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
           </div>
-          <div class="flex gap-3">
-            <button @click="showCategoryModal = false" class="flex-1 px-4 py-2 border border-[#E5E5E5] rounded-xl font-medium hover:bg-gray-50 transition-all">{{ t('common.cancel') }}</button>
-            <button @click="handleAddCategory" class="flex-1 px-4 py-2 bg-orange-600 text-white rounded-xl font-medium hover:bg-orange-700 transition-all active:scale-[0.98]">
-              {{ t('common.add') }}
-            </button>
+          <button @click="handleAddCategory" class="w-full px-4 py-2 bg-orange-600 text-white rounded-xl font-medium hover:bg-orange-700 transition-all active:scale-[0.98]">
+            {{ editingCategory ? t('common.save') : t('common.add') }}
+          </button>
+
+          <div class="pt-4 border-t border-[#E5E5E5]">
+            <p class="text-xs font-bold text-gray-400 uppercase mb-3">{{ t('common.existing') }}</p>
+            <div class="max-h-[200px] overflow-y-auto space-y-2">
+              <div v-for="cat in categories" :key="cat.id" class="flex flex-col p-2 bg-gray-50 rounded-xl group border border-transparent hover:border-orange-100 transition-all">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-medium">{{ cat.name }}</span>
+                  <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button @click="startEditCategory(cat)" class="p-1.5 hover:bg-white rounded-lg text-gray-600 shadow-sm">
+                      <component :is="Edit2" class="w-3.5 h-3.5" />
+                    </button>
+                    <button @click="categoryToDeleteId = cat.id" class="p-1.5 hover:bg-red-50 rounded-lg text-red-600 shadow-sm border border-transparent hover:border-red-100">
+                      <component :is="Trash2" class="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <!-- Inline Confirmation -->
+                <div v-if="categoryToDeleteId === cat.id" class="mt-2 p-2 bg-red-100/50 rounded-lg animate-in slide-in-from-top-2 duration-200">
+                  <p class="text-[10px] font-bold text-red-600 uppercase mb-2">{{ t('products.deleteConfirm') }}</p>
+                  <div class="flex gap-2">
+                    <button @click="categoryToDeleteId = null" class="flex-1 px-2 py-1 bg-white text-gray-600 text-[10px] font-bold rounded-md shadow-sm">
+                      {{ t('common.cancel') }}
+                    </button>
+                    <button @click="handleDeleteCategory(cat.id)" :disabled="isDeletingCategory" class="flex-1 px-2 py-1 bg-red-600 text-white text-[10px] font-bold rounded-md shadow-sm flex items-center justify-center gap-1">
+                      <span v-if="isDeletingCategory" class="w-2 h-2 border border-white/30 border-t-white rounded-full animate-spin"></span>
+                      {{ t('common.delete') }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>

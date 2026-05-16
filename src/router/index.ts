@@ -47,10 +47,23 @@ const router = createRouter({
   ]
 });
 
-router.beforeEach((to, from, next) => {
-  const user = auth.currentUser;
+router.beforeEach(async (to, from, next) => {
+  // Wait for Firebase to initialize auth state
+  const getCurrentUser = () => {
+    return new Promise((resolve) => {
+      const unsubscribe = auth.onAuthStateChanged((user) => {
+        unsubscribe();
+        resolve(user);
+      });
+    });
+  };
+
+  const user = auth.currentUser || await getCurrentUser();
+
   if (to.meta.requiresAuth && !user) {
     next('/login');
+  } else if ((to.name === 'login' || to.name === 'register') && user) {
+    next('/');
   } else {
     next();
   }

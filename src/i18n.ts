@@ -8,7 +8,9 @@ const messages = {
       contacts: 'Contacts',
       orders: 'Orders',
       roles: 'Roles',
-      logout: 'Logout'
+      logout: 'Logout',
+      login: 'Login',
+      register: 'Register'
     },
     dashboard: {
       totalProducts: 'Total Products',
@@ -42,7 +44,9 @@ const messages = {
       type: 'Type',
       quantity: 'Quantity',
       qty: 'Qty',
-      price: 'Price',
+      price: 'Sale Price',
+      purchasePrice: 'Purchase Price',
+      benefit: 'Benefit',
       description: 'Description',
       phone: 'Phone',
       address: 'Address',
@@ -60,7 +64,14 @@ const messages = {
       suppliers: 'Suppliers',
       unknown: 'Unknown',
       min: 'Min',
-      error: 'Error'
+      error: 'Error',
+      success: 'Operation completed successfully',
+      existing: 'Existing',
+      noResults: 'No results',
+      sale: 'Sale',
+      purchase: 'Purchase',
+      cost: 'Cost',
+      revenue: 'Revenue'
     },
     auth: {
       signIn: 'Sign In',
@@ -96,6 +107,7 @@ const messages = {
       deleteConfirm: 'Are you sure you want to delete this product?',
       addCategory: 'Add Category',
       newCategory: 'New Category',
+      editCategory: 'Edit Category',
       categoryName: 'Category Name',
       selectCategory: 'Select Category'
     },
@@ -145,7 +157,9 @@ const messages = {
       contacts: 'Contacts',
       orders: 'Commandes',
       roles: 'Rôles',
-      logout: 'Déconnexion'
+      logout: 'Déconnexion',
+      login: 'Connexion',
+      register: 'Inscription'
     },
     dashboard: {
       totalProducts: 'Total Produits',
@@ -179,7 +193,9 @@ const messages = {
       type: 'Type',
       quantity: 'Quantité',
       qty: 'Qté',
-      price: 'Prix',
+      price: 'Prix de vente',
+      purchasePrice: 'Prix d\'achat',
+      benefit: 'Bénéfice',
       description: 'Description',
       phone: 'Téléphone',
       address: 'Adresse',
@@ -197,7 +213,14 @@ const messages = {
       suppliers: 'Fournisseurs',
       unknown: 'Inconnu',
       min: 'Min',
-      error: 'Erreur'
+      error: 'Erreur',
+      success: 'Opération réussie',
+      existing: 'Existant',
+      noResults: 'Aucun résultat',
+      sale: 'Vente',
+      purchase: 'Achat',
+      cost: 'Coût',
+      revenue: 'Revenu'
     },
     auth: {
       signIn: 'Se connecter',
@@ -233,6 +256,7 @@ const messages = {
       deleteConfirm: 'Êtes-vous sûr de vouloir supprimer ce produit ?',
       addCategory: 'Ajouter une catégorie',
       newCategory: 'Nouvelle catégorie',
+      editCategory: 'Modifier la catégorie',
       categoryName: 'Nom de la catégorie',
       selectCategory: 'Sélectionner une catégorie'
     },
@@ -282,7 +306,9 @@ const messages = {
       contacts: 'جهات الاتصال',
       orders: 'الطلبات',
       roles: 'الأدوار',
-      logout: 'تسجيل الخروج'
+      logout: 'تسجيل الخروج',
+      login: 'تسجيل الدخول',
+      register: 'إنشاء حساب'
     },
     dashboard: {
       totalProducts: 'إجمالي المنتجات',
@@ -316,7 +342,9 @@ const messages = {
       type: 'النوع',
       quantity: 'الكمية',
       qty: 'الكمية',
-      price: 'السعر',
+      price: 'سعر البيع',
+      purchasePrice: 'سعر الشراء',
+      benefit: 'الفائدة',
       description: 'الوصف',
       phone: 'الهاتف',
       address: 'العنوان',
@@ -334,7 +362,14 @@ const messages = {
       suppliers: 'الموردون',
       unknown: 'غير معروف',
       min: 'الحد الأدنى',
-      error: 'خطأ'
+      error: 'خطأ',
+      success: 'تمت العملية بنجاح',
+      existing: 'موجود',
+      noResults: 'لا توجد نتائج',
+      sale: 'بيع',
+      purchase: 'شراء',
+      cost: 'التكلفة',
+      revenue: 'الإيرادات'
     },
     auth: {
       signIn: 'تسجيل الدخول',
@@ -370,6 +405,7 @@ const messages = {
       deleteConfirm: 'هل أنت متأكد أنك تريد حذف هذا المنتج؟',
       addCategory: 'إضافة فئة',
       newCategory: 'فئة جديدة',
+      editCategory: 'تعديل الفئة',
       categoryName: 'اسم الفئة',
       selectCategory: 'اختر الفئة'
     },

@@ -3,7 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { Plus, Search, Edit2, Trash2, X, User, Truck, ChevronDown } from 'lucide-vue-next';
+import { Plus, Search, Edit2, Trash2, X, User, Truck, ChevronDown, CheckCircle2, AlertTriangle } from 'lucide-vue-next';
 
 const { t } = useI18n();
 const contacts = ref<any[]>([]);
@@ -13,6 +13,14 @@ const searchQuery = ref('');
 const filterType = ref('all');
 const deleteConfirmId = ref<string | null>(null);
 const isDeleting = ref(false);
+const notification = ref<{ type: 'success' | 'error', message: string } | null>(null);
+
+const showNotification = (type: 'success' | 'error', message: string) => {
+  notification.value = { type, message };
+  setTimeout(() => {
+    notification.value = null;
+  }, 3000);
+};
 
 const form = ref({
   name: '',
@@ -50,7 +58,9 @@ const handleSubmit = async () => {
       await addDoc(collection(db, 'contacts'), form.value);
     }
     showModal.value = false;
+    showNotification('success', t('common.success'));
   } catch (err: any) {
+    showNotification('error', t('common.error'));
     handleFirestoreError(err, editingContact.value ? OperationType.UPDATE : OperationType.CREATE, 'contacts');
   }
 };
@@ -62,8 +72,9 @@ const handleDelete = async (id: string | null) => {
     isDeleting.value = true;
     await deleteDoc(doc(db, 'contacts', id));
     deleteConfirmId.value = null;
+    showNotification('success', t('common.success'));
   } catch (err: any) {
-    alert('Delete failed: ' + err.message);
+    showNotification('error', t('common.error'));
     handleFirestoreError(err, OperationType.DELETE, `contacts/${id}`);
   } finally {
     isDeleting.value = false;
@@ -82,6 +93,19 @@ const filteredContacts = computed(() => {
 
 <template>
   <div class="space-y-6">
+    <!-- Notification -->
+    <div v-if="notification" 
+      :class="[
+        'fixed top-4 right-4 z-[100] p-4 rounded-xl shadow-lg border animate-in slide-in-from-right duration-300',
+        notification.type === 'success' ? 'bg-green-50 border-green-100 text-green-700' : 'bg-red-50 border-red-100 text-red-700'
+      ]"
+    >
+      <div class="flex items-center gap-3">
+        <component :is="notification.type === 'success' ? CheckCircle2 : AlertTriangle" class="w-5 h-5" />
+        <p class="font-medium">{{ notification.message }}</p>
+      </div>
+    </div>
+
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div class="flex flex-1 gap-4 max-w-2xl">
         <div class="relative flex-1">

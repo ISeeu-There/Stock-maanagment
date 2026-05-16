@@ -3,11 +3,19 @@ import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, onSnapshot, doc, updateDoc, setDoc } from 'firebase/firestore';
-import { ShieldCheck, UserPlus, Shield, CheckCircle2, XCircle } from 'lucide-vue-next';
+import { ShieldCheck, UserPlus, Shield, CheckCircle2, XCircle, AlertTriangle } from 'lucide-vue-next';
 
 const { t } = useI18n();
 const users = ref<any[]>([]);
 const loading = ref(true);
+const notification = ref<{ type: 'success' | 'error', message: string } | null>(null);
+
+const showNotification = (type: 'success' | 'error', message: string) => {
+  notification.value = { type, message };
+  setTimeout(() => {
+    notification.value = null;
+  }, 3000);
+};
 
 const roles = ['admin', 'manager', 'staff'];
 const permissions = [
@@ -43,7 +51,9 @@ const updateRole = async (userId: string, role: string) => {
       role,
       permissions: newPermissions
     });
+    showNotification('success', t('common.success'));
   } catch (err: any) {
+    showNotification('error', t('common.error'));
     handleFirestoreError(err, OperationType.UPDATE, `users/${userId}`);
   }
 };
@@ -56,7 +66,9 @@ const togglePermission = async (user: any, permissionId: string) => {
       : [...currentPermissions, permissionId];
     
     await updateDoc(doc(db, 'users', user.id), { permissions: newPermissions });
+    showNotification('success', t('common.success'));
   } catch (err: any) {
+    showNotification('error', t('common.error'));
     handleFirestoreError(err, OperationType.UPDATE, `users/${user.id}`);
   }
 };
@@ -64,6 +76,19 @@ const togglePermission = async (user: any, permissionId: string) => {
 
 <template>
   <div class="space-y-8">
+    <!-- Notification -->
+    <div v-if="notification" 
+      :class="[
+        'fixed top-4 right-4 z-[100] p-4 rounded-xl shadow-lg border animate-in slide-in-from-right duration-300',
+        notification.type === 'success' ? 'bg-green-50 border-green-100 text-green-700' : 'bg-red-50 border-red-100 text-red-700'
+      ]"
+    >
+      <div class="flex items-center gap-3">
+        <component :is="notification.type === 'success' ? CheckCircle2 : AlertTriangle" class="w-5 h-5" />
+        <p class="font-medium">{{ notification.message }}</p>
+      </div>
+    </div>
+
     <div class="bg-white p-8 rounded-2xl border border-[#E5E5E5] shadow-sm">
       <div class="flex items-center gap-4 mb-8">
         <div class="p-3 bg-orange-50 rounded-2xl text-orange-600">

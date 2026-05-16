@@ -10,6 +10,7 @@
         "stock": { "type": "number", "description": "Current stock level" },
         "minStock": { "type": "number", "description": "Minimum stock level for notifications" },
         "price": { "type": "number", "description": "Unit price" },
+        "purchasePrice": { "type": "number", "description": "Purchase price" },
         "startDate": { "type": "string", "format": "date-time", "description": "Creation/Availability date" },
         "endDate": { "type": "string", "format": "date-time", "description": "Expiry/End date" },
         "promotion": {

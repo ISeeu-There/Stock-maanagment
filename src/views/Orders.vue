@@ -3,7 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { collection, addDoc, onSnapshot, query, orderBy, doc, runTransaction, serverTimestamp } from 'firebase/firestore';
-import { Plus, Search, FileText, Download, Printer, X, ShoppingCart, User, Package, Trash2, ChevronDown } from 'lucide-vue-next';
+import { Plus, Search, FileText, Download, Printer, X, ShoppingCart, User, Package, Trash2, ChevronDown, CheckCircle2, AlertTriangle } from 'lucide-vue-next';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 
@@ -14,11 +14,24 @@ const contacts = ref<any[]>([]);
 const showModal = ref(false);
 const loading = ref(false);
 const searchQuery = ref('');
+const notification = ref<{ type: 'success' | 'error', message: string } | null>(null);
+
+const showNotification = (type: 'success' | 'error', message: string) => {
+  notification.value = { type, message };
+  setTimeout(() => {
+    notification.value = null;
+  }, 3000);
+};
 
 const newOrder = ref({
   clientId: '',
   items: [] as any[],
-  status: 'completed'
+  status: 'completed',
+  type: 'sale' as 'sale' | 'purchase'
+});
+
+const filteredContactsForNewOrder = computed(() => {
+  return contacts.value.filter(c => c.type === (newOrder.value.type === 'sale' ? 'client' : 'supplier'));
 });
 
 onMounted(() => {
@@ -51,9 +64,13 @@ const updateItemPrice = (index: number) => {
   const item = newOrder.value.items[index];
   const product = products.value.find(p => p.id === item.productId);
   if (product) {
-    item.price = product.price;
-    if (product.promotion?.active) {
-      item.price = product.price * (1 - product.promotion.discount / 100);
+    if (newOrder.value.type === 'sale') {
+      item.price = product.price;
+      if (product.promotion?.active) {
+        item.price = product.price * (1 - product.promotion.discount / 100);
+      }
+    } else {
+      item.price = product.purchasePrice || 0;
     }
   }
 };
@@ -88,7 +105,7 @@ const handleSubmit = async () => {
     }
     
     const product = products.value.find(p => p.id === item.productId);
-    if (product && item.quantity > product.stock) {
+    if (product && newOrder.value.type === 'sale' && item.quantity > product.stock) {
       errorMessage.value = `${t('nav.products')} "${product.name}": ${t('dashboard.lowStock').replace('{name}', '')} (${product.stock})`;
       return;
     }
@@ -128,9 +145,11 @@ const handleSubmit = async () => {
         const productRef = doc(db, 'products', item.productId);
         const productData = productDocs[item.productId];
         const currentStock = productData.stock || 0;
-        const newStock = currentStock - item.quantity;
         
-        if (newStock < 0) {
+        const isSale = newOrder.value.type === 'sale';
+        const newStock = isSale ? currentStock - item.quantity : currentStock + item.quantity;
+        
+        if (isSale && newStock < 0) {
           throw new Error(`${t('nav.products')} "${productData.name}": Stock insuffisant (${currentStock})`);
         }
 
@@ -140,7 +159,7 @@ const handleSubmit = async () => {
         transaction.set(txRef, {
           productId: item.productId,
           productName: productData.name,
-          type: 'out',
+          type: isSale ? 'out' : 'in',
           quantity: item.quantity,
           date: new Date().toISOString(),
           userId: currentUserId,
@@ -150,7 +169,8 @@ const handleSubmit = async () => {
     });
 
     showModal.value = false;
-    newOrder.value = { clientId: '', items: [], status: 'completed' };
+    newOrder.value = { clientId: '', items: [], status: 'completed', type: 'sale' };
+    showNotification('success', t('common.success'));
   } catch (err: any) {
     errorMessage.value = err.message || 'Unknown error';
     handleFirestoreError(err, OperationType.WRITE, 'orders/transaction');
@@ -162,15 +182,16 @@ const handleSubmit = async () => {
 const generatePDF = (order: any) => {
   const doc = new jsPDF();
   const client = contacts.value.find(c => c.id === order.clientId);
+  const isSale = order.type === 'sale' || !order.type; // Fallback for old orders
   
   doc.setFontSize(20);
-  doc.text(t('orders.receiptTitle'), 105, 20, { align: 'center' });
+  doc.text(isSale ? t('orders.receiptTitle') : t('common.purchase'), 105, 20, { align: 'center' });
   
   doc.setFontSize(10);
   doc.text(`${t('orders.orderId')}: ${order.id}`, 20, 40);
   doc.text(`${t('common.date')}: ${new Date(order.date).toLocaleString()}`, 20, 45);
   
-  doc.text(t('orders.clientInfo') + ':', 20, 60);
+  doc.text((isSale ? t('orders.clientInfo') : t('common.suppliers')) + ':', 20, 60);
   doc.text(`${t('common.name')}: ${client?.name || 'Unknown'}`, 20, 65);
   doc.text(`${t('common.email')}: ${client?.email || 'N/A'}`, 20, 70);
   doc.text(`${t('common.phone')}: ${client?.phone || 'N/A'}`, 20, 75);
@@ -189,11 +210,11 @@ const generatePDF = (order: any) => {
     startY: 90,
     head: [[t('common.name'), t('common.quantity'), t('common.price'), t('orders.subtotal')]],
     body: tableData,
-    foot: [['', '', t('dashboard.revenue'), `${order.total.toFixed(2)} د.ج`]],
+    foot: [['', '', isSale ? t('dashboard.revenue') : t('common.cost'), `${order.total.toFixed(2)} د.ج`]],
     theme: 'striped'
   });
 
-  doc.save(`order_${order.id}.pdf`);
+  doc.save(`${isSale ? 'sale' : 'purchase'}_${order.id}.pdf`);
 };
 
 const filteredOrders = computed(() => {
@@ -207,6 +228,19 @@ const filteredOrders = computed(() => {
 
 <template>
   <div class="space-y-6">
+    <!-- Notification -->
+    <div v-if="notification" 
+      :class="[
+        'fixed top-4 right-4 z-[100] p-4 rounded-xl shadow-lg border animate-in slide-in-from-right duration-300',
+        notification.type === 'success' ? 'bg-green-50 border-green-100 text-green-700' : 'bg-red-50 border-red-100 text-red-700'
+      ]"
+    >
+      <div class="flex items-center gap-3">
+        <component :is="notification.type === 'success' ? CheckCircle2 : AlertTriangle" class="w-5 h-5" />
+        <p class="font-medium">{{ notification.message }}</p>
+      </div>
+    </div>
+
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="relative flex-1 max-w-md">
           <component :is="Search" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -230,7 +264,8 @@ const filteredOrders = computed(() => {
           <tr>
             <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('orders.orderId') }}</th>
             <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('common.name') }}</th>
-            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('dashboard.revenue') }}</th>
+            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('common.type') }}</th>
+            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('dashboard.revenue') }} / {{ t('common.cost') }}</th>
             <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('common.date') }}</th>
             <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('common.actions') }}</th>
           </tr>
@@ -239,7 +274,21 @@ const filteredOrders = computed(() => {
           <tr v-for="order in filteredOrders" :key="order.id" class="hover:bg-gray-50 transition-colors">
             <td class="px-6 py-4 font-mono text-xs text-gray-500">#{{ order.id.slice(0, 8) }}</td>
             <td class="px-6 py-4 font-medium">{{ contacts.find(c => c.id === order.clientId)?.name || 'Unknown' }}</td>
-            <td class="px-6 py-4 font-bold text-orange-600">{{ order.total.toFixed(2) }} د.ج</td>
+            <td class="px-6 py-4">
+              <span 
+                v-if="contacts.find(c => c.id === order.clientId)"
+                :class="[
+                  'px-2 py-1 text-[10px] font-bold uppercase rounded-md tracking-wider',
+                  contacts.find(c => c.id === order.clientId)?.type === 'client' 
+                    ? 'bg-blue-50 text-blue-600 border border-blue-100' 
+                    : 'bg-purple-50 text-purple-600 border border-purple-100'
+                ]"
+              >
+                {{ t('common.' + contacts.find(c => c.id === order.clientId)?.type) }}
+              </span>
+              <span v-else class="text-xs text-gray-400">--</span>
+            </td>
+            <td class="px-6 py-4 font-bold" :class="order.type === 'purchase' ? 'text-blue-600' : 'text-orange-600'">{{ order.total.toFixed(2) }} د.ج</td>
             <td class="px-6 py-4 text-sm text-gray-500">{{ new Date(order.date).toLocaleDateString() }}</td>
             <td class="px-6 py-4">
               <button @click="generatePDF(order)" class="flex items-center gap-2 text-blue-600 hover:text-blue-800 font-medium text-sm">
@@ -271,15 +320,39 @@ const filteredOrders = computed(() => {
         <div class="p-6 overflow-y-auto flex-1 grid grid-cols-1 lg:grid-cols-3 gap-8">
           <!-- Left: Order Details -->
           <div class="lg:col-span-2 space-y-6">
+            <!-- Order Type Selector -->
+            <div class="flex p-1 bg-gray-100 rounded-xl w-fit">
+              <button 
+                @click="newOrder.type = 'sale'; newOrder.clientId = ''; newOrder.items = []"
+                :class="[
+                  'px-6 py-2 rounded-lg text-sm font-bold transition-all',
+                  newOrder.type === 'sale' ? 'bg-white text-orange-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+                ]"
+              >
+                {{ t('common.sale') }}
+              </button>
+              <button 
+                @click="newOrder.type = 'purchase'; newOrder.clientId = ''; newOrder.items = []"
+                :class="[
+                  'px-6 py-2 rounded-lg text-sm font-bold transition-all',
+                  newOrder.type === 'purchase' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+                ]"
+              >
+                {{ t('common.purchase') }}
+              </button>
+            </div>
+
             <div class="space-y-2">
               <label class="text-sm font-semibold text-gray-700 flex items-center gap-2">
                 <component :is="User" class="w-4 h-4" />
-                {{ t('orders.selectClient') }}
+                {{ newOrder.type === 'sale' ? t('orders.selectClient') : t('common.suppliers') }}
               </label>
               <div class="relative">
                 <select v-model="newOrder.clientId" class="w-full appearance-none px-4 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500 bg-white pe-10">
-                  <option value="">{{ t('orders.chooseClient') }}</option>
-                  <option v-for="c in contacts.filter(c => c.type === 'client')" :key="c.id" :value="c.id">{{ c.name }}</option>
+                  <option value="">{{ newOrder.type === 'sale' ? t('orders.chooseClient') : t('common.suppliers') }}</option>
+                  <option v-for="c in filteredContactsForNewOrder" :key="c.id" :value="c.id">
+                    {{ c.name }}
+                  </option>
                 </select>
                 <div class="absolute inset-y-0 end-3 flex items-center pointer-events-none text-gray-400">
                   <component :is="ChevronDown" class="w-4 h-4" />
@@ -306,7 +379,7 @@ const filteredOrders = computed(() => {
                     <div class="relative">
                       <select v-model="item.productId" @change="updateItemPrice(index)" class="w-full appearance-none px-3 py-2 bg-white border border-[#E5E5E5] rounded-lg outline-none pe-8">
                         <option value="">{{ t('common.search') }}...</option>
-                        <option v-for="p in products" :key="p.id" :value="p.id" :disabled="p.stock <= 0">
+                        <option v-for="p in products" :key="p.id" :value="p.id" :disabled="newOrder.type === 'sale' && p.stock <= 0">
                           {{ p.name }} (Stock: {{ p.stock }})
                         </option>
                       </select>
@@ -349,8 +422,8 @@ const filteredOrders = computed(() => {
                 <span>0.00 د.ج</span>
               </div>
               <div class="pt-3 border-t border-[#E5E5E5] flex justify-between font-bold text-xl">
-                <span>{{ t('dashboard.revenue') }}</span>
-                <span class="text-orange-600">{{ orderTotal.toFixed(2) }} د.ج</span>
+                <span>{{ newOrder.type === 'sale' ? t('common.revenue') : t('common.cost') }}</span>
+                <span :class="newOrder.type === 'sale' ? 'text-orange-600' : 'text-blue-600'">{{ orderTotal.toFixed(2) }} د.ج</span>
               </div>
             </div>
 
