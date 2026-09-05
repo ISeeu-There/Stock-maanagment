@@ -5,13 +5,15 @@ import { useI18n } from 'vue-i18n';
 import { auth, db } from '../firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
-import { Package, Mail, Lock, UserPlus } from 'lucide-vue-next';
+import { Package, Mail, Lock, UserPlus, Eye, EyeOff } from 'lucide-vue-next';
 
 const router = useRouter();
 const { t } = useI18n();
 const email = ref('');
 const password = ref('');
 const confirmPassword = ref('');
+const showPassword = ref(false);
+const showConfirmPassword = ref(false);
 const loading = ref(false);
 const error = ref('');
 
@@ -102,11 +104,19 @@ const handleRegister = async () => {
             <component :is="Lock" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input 
               v-model="password"
-              type="password" 
+              :type="showPassword ? 'text' : 'password'" 
               required
-              class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-[#E5E5E5] rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+              class="w-full pl-10 pr-11 py-3 bg-gray-50 border border-[#E5E5E5] rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
               placeholder="••••••••"
             />
+            <button 
+              type="button" 
+              @click="showPassword = !showPassword"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none p-1 transition-colors"
+              :title="showPassword ? 'Hide password' : 'Show password'"
+            >
+              <component :is="showPassword ? EyeOff : Eye" class="w-5 h-5" />
+            </button>
           </div>
         </div>
 
@@ -116,11 +126,19 @@ const handleRegister = async () => {
             <component :is="Lock" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input 
               v-model="confirmPassword"
-              type="password" 
+              :type="showConfirmPassword ? 'text' : 'password'" 
               required
-              class="w-full pl-10 pr-4 py-3 bg-gray-50 border border-[#E5E5E5] rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+              class="w-full pl-10 pr-11 py-3 bg-gray-50 border border-[#E5E5E5] rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
               placeholder="••••••••"
             />
+            <button 
+              type="button" 
+              @click="showConfirmPassword = !showConfirmPassword"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none p-1 transition-colors"
+              :title="showConfirmPassword ? 'Hide password' : 'Show password'"
+            >
+              <component :is="showConfirmPassword ? EyeOff : Eye" class="w-5 h-5" />
+            </button>
           </div>
         </div>
 

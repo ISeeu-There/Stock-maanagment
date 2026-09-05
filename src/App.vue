@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { LayoutDashboard, Package, Users, ShoppingCart, ShieldCheck, LogOut, Bell, Menu, X, Languages } from 'lucide-vue-next';
+import { LayoutDashboard, Package, Users, ShoppingCart, ShieldCheck, LogOut, Menu, X, Languages } from 'lucide-vue-next';
 
 const router = useRouter();
 const { t, locale } = useI18n();
@@ -161,11 +161,6 @@ const handleLogout = async () => {
               :class="locale === 'ar' ? 'bg-white shadow-sm text-orange-600 font-arabic' : 'text-gray-500 hover:text-gray-700 font-arabic text-sm'"
             >عربي</button>
           </div>
-
-          <button class="p-2 hover:bg-[#F5F5F5] rounded-full relative">
-            <component :is="Bell" class="w-5 h-5 text-gray-500" />
-            <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
-          </button>
         </div>
       </header>
       

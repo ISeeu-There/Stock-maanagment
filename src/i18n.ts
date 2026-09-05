@@ -113,7 +113,15 @@ const messages = {
       passwordTooShort: 'Password should be at least 6 characters',
       emailInUse: 'This email is already registered.',
       invalidEmail: 'Invalid email address.',
-      weakPassword: 'Password is too weak.'
+      weakPassword: 'Password is too weak.',
+      forgotPassword: 'Forgot password?',
+      resetPassword: 'Reset Password',
+      resetSubtitle: "Enter your email address and we'll send you a link to reset your password.",
+      sendResetLink: 'Send Reset Link',
+      sendingResetLink: 'Sending link...',
+      resetEmailSent: 'Password reset link sent! Please check your email inbox (and spam folder).',
+      backToLogin: 'Back to Login',
+      userNotFound: 'No user found with this email address.'
     },
     products: {
       title: 'Products',
@@ -284,7 +292,15 @@ const messages = {
       passwordTooShort: 'Le mot de passe doit comporter au moins 6 caractères',
       emailInUse: 'Cet e-mail est déjà enregistré.',
       invalidEmail: 'Adresse e-mail invalide.',
-      weakPassword: 'Le mot de passe est trop faible.'
+      weakPassword: 'Le mot de passe est trop faible.',
+      forgotPassword: 'Mot de passe oublié ?',
+      resetPassword: 'Réinitialiser le mot de passe',
+      resetSubtitle: "Entrez votre adresse e-mail et nous vous enverrons un lien pour réinitialiser votre mot de passe.",
+      sendResetLink: 'Envoyer le lien',
+      sendingResetLink: 'Envoi en cours...',
+      resetEmailSent: 'Lien de réinitialisation envoyé ! Veuillez vérifier votre boîte de réception (et vos spams).',
+      backToLogin: 'Retour à la connexion',
+      userNotFound: 'Aucun utilisateur trouvé avec cette adresse e-mail.'
     },
     products: {
       title: 'Produits',
@@ -455,7 +471,15 @@ const messages = {
       passwordTooShort: 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل',
       emailInUse: 'هذا البريد الإلكتروني مسجل بالفعل.',
       invalidEmail: 'عنوان بريد إلكتروني غير صالح.',
-      weakPassword: 'كلمة المرور ضعيفة جدًا.'
+      weakPassword: 'كلمة المرور ضعيفة جدًا.',
+      forgotPassword: 'نسيت كلمة المرور؟',
+      resetPassword: 'إعادة تعيين كلمة المرور',
+      resetSubtitle: 'أدخل بريدك الإلكتروني وسنرسل لك رابطًا لإعادة تعيين كلمة المرور.',
+      sendResetLink: 'إرسال رابط إعادة التعيين',
+      sendingResetLink: 'جاري الإرسال...',
+      resetEmailSent: 'تم إرسال رابط إعادة تعيين كلمة المرور! يرجى التحقق من صندوق الوارد (أو الرسائل غير المرغوب فيها).',
+      backToLogin: 'العودة لتسجيل الدخول',
+      userNotFound: 'لم يتم العثور على مستخدم بهذا البريد الإلكتروني.'
     },
     products: {
       title: 'المنتجات',
