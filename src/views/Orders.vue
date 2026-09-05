@@ -6,6 +6,7 @@ import { collection, onSnapshot, query, orderBy, doc, runTransaction, updateDoc 
 import { Plus, Search, Download, X, ShoppingCart, User, Package, Trash2, ChevronDown, CheckCircle2, AlertTriangle, Tag, DollarSign, CreditCard } from 'lucide-vue-next';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import { downloadOrSharePDF } from '../utils/pdfHelper';
 
 const { t } = useI18n();
 const orders = ref<any[]>([]);
@@ -15,6 +16,7 @@ const showModal = ref(false);
 const loading = ref(false);
 const searchQuery = ref('');
 const notification = ref<{ type: 'success' | 'error', message: string } | null>(null);
+const generatingPdfId = ref<string | null>(null);
 
 // Payment modal state
 const paymentModalOpen = ref(false);
@@ -327,58 +329,67 @@ const resetPaymentToZero = async () => {
   }
 };
 
-const generatePDF = (order: any) => {
-  const doc = new jsPDF();
-  const client = contacts.value.find(c => c.id === order.clientId);
-  const isSale = order.type === 'sale' || !order.type;
-  
-  doc.setFontSize(18);
-  doc.text(isSale ? 'BON DE LIVRAISON / INVOICE' : 'BON D\'ACHAT / PURCHASE ORDER', 105, 20, { align: 'center' });
-  
-  doc.setFontSize(10);
-  doc.text(`N° Commande / Order ID: #${order.id.slice(0, 8)}`, 20, 38);
-  doc.text(`Date: ${new Date(order.date).toLocaleDateString()} ${new Date(order.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, 20, 44);
-  
-  doc.text((isSale ? 'Client' : 'Fournisseur / Supplier') + ':', 20, 56);
-  doc.text(`Nom / Name: ${client?.name || 'Unknown'}`, 20, 62);
-  doc.text(`Email: ${client?.email || 'N/A'}`, 20, 68);
-  doc.text(`Tel / Phone: ${client?.phone || 'N/A'}`, 20, 74);
+const generatePDF = async (order: any) => {
+  try {
+    generatingPdfId.value = order.id;
+    const doc = new jsPDF();
+    const client = contacts.value.find(c => c.id === order.clientId);
+    const isSale = order.type === 'sale' || !order.type;
+    
+    doc.setFontSize(18);
+    doc.text(isSale ? 'BON DE LIVRAISON / INVOICE' : 'BON D\'ACHAT / PURCHASE ORDER', 105, 20, { align: 'center' });
+    
+    doc.setFontSize(10);
+    doc.text(`N° Commande / Order ID: #${order.id.slice(0, 8)}`, 20, 38);
+    doc.text(`Date: ${new Date(order.date).toLocaleDateString()} ${new Date(order.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, 20, 44);
+    
+    doc.text((isSale ? 'Client' : 'Fournisseur / Supplier') + ':', 20, 56);
+    doc.text(`Nom / Name: ${client?.name || 'Unknown'}`, 20, 62);
+    doc.text(`Email: ${client?.email || 'N/A'}`, 20, 68);
+    doc.text(`Tel / Phone: ${client?.phone || 'N/A'}`, 20, 74);
 
-  const tableData = (order.items || []).map((item: any) => {
-    const product = products.value.find(p => p.id === item.productId);
-    return [
-      product?.name || 'Unknown',
-      item.quantity,
-      `${Number(item.price || 0).toFixed(2)} DZD`,
-      `${(Number(item.quantity || 0) * Number(item.price || 0)).toFixed(2)} DZD`
+    const tableData = (order.items || []).map((item: any) => {
+      const product = products.value.find(p => p.id === item.productId);
+      return [
+        product?.name || 'Unknown',
+        item.quantity,
+        `${Number(item.price || 0).toFixed(2)} DZD`,
+        `${(Number(item.quantity || 0) * Number(item.price || 0)).toFixed(2)} DZD`
+      ];
+    });
+
+    const footData: any[][] = [
+      ['', '', 'Sous-total / Subtotal', `${(order.subtotal !== undefined ? order.subtotal : order.total).toFixed(2)} DZD`]
     ];
-  });
 
-  const footData: any[][] = [
-    ['', '', 'Sous-total / Subtotal', `${(order.subtotal !== undefined ? order.subtotal : order.total).toFixed(2)} DZD`]
-  ];
+    if (order.discount && order.discount > 0) {
+      footData.push(['', '', 'Remise / Discount', `-${Number(order.discount).toFixed(2)} DZD`]);
+    }
 
-  if (order.discount && order.discount > 0) {
-    footData.push(['', '', 'Remise / Discount', `-${Number(order.discount).toFixed(2)} DZD`]);
+    footData.push(['', '', 'Total (DZD)', `${Number(order.total || 0).toFixed(2)} DZD`]);
+    
+    const paidVal = order.paidAmount !== undefined ? order.paidAmount : order.total;
+    const restVal = order.remainingAmount !== undefined ? order.remainingAmount : Math.max(0, order.total - paidVal);
+    footData.push(['', '', 'Paye / Paid', `${Number(paidVal).toFixed(2)} DZD`]);
+    footData.push(['', '', 'Reste / Balance Due', `${Number(restVal).toFixed(2)} DZD`]);
+
+    (doc as any).autoTable({
+      startY: 84,
+      head: [['Designation / Product', 'Qte / Qty', 'Prix / Price', 'Total']],
+      body: tableData,
+      foot: footData,
+      theme: 'striped',
+      footStyles: { fillColor: [245, 245, 245], textColor: [20, 20, 20], fontStyle: 'bold' }
+    });
+
+    const filename = `${isSale ? 'facture' : 'achat'}_${order.id.slice(0, 8)}.pdf`;
+    await downloadOrSharePDF(doc, filename);
+  } catch (err: any) {
+    console.error('PDF export error:', err);
+    showNotification('error', err.message || 'Error exporting PDF');
+  } finally {
+    generatingPdfId.value = null;
   }
-
-  footData.push(['', '', 'Total (DZD)', `${Number(order.total || 0).toFixed(2)} DZD`]);
-  
-  const paidVal = order.paidAmount !== undefined ? order.paidAmount : order.total;
-  const restVal = order.remainingAmount !== undefined ? order.remainingAmount : Math.max(0, order.total - paidVal);
-  footData.push(['', '', 'Paye / Paid', `${Number(paidVal).toFixed(2)} DZD`]);
-  footData.push(['', '', 'Reste / Balance Due', `${Number(restVal).toFixed(2)} DZD`]);
-
-  (doc as any).autoTable({
-    startY: 84,
-    head: [['Designation / Product', 'Qte / Qty', 'Prix / Price', 'Total']],
-    body: tableData,
-    foot: footData,
-    theme: 'striped',
-    footStyles: { fillColor: [245, 245, 245], textColor: [20, 20, 20], fontStyle: 'bold' }
-  });
-
-  doc.save(`${isSale ? 'facture' : 'achat'}_${order.id.slice(0, 8)}.pdf`);
 };
 
 const filteredOrders = computed(() => {
@@ -512,8 +523,13 @@ const filteredOrders = computed(() => {
                 <component :is="CreditCard" class="w-3.5 h-3.5 text-green-600" />
                 {{ t('common.save') }}
               </button>
-              <button @click="generatePDF(order)" class="flex items-center gap-1.5 px-2.5 py-1 text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 rounded-lg font-bold text-xs transition-colors">
-                <component :is="Download" class="w-3.5 h-3.5" />
+              <button 
+                @click="generatePDF(order)" 
+                :disabled="generatingPdfId === order.id"
+                class="flex items-center gap-1.5 px-2.5 py-1 text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-lg font-bold text-xs transition-colors"
+              >
+                <span v-if="generatingPdfId === order.id" class="w-3 h-3 border border-blue-600/30 border-t-blue-600 rounded-full animate-spin"></span>
+                <component v-else :is="Download" class="w-3.5 h-3.5" />
                 PDF
               </button>
             </td>

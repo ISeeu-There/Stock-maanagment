@@ -6,6 +6,7 @@ import { collection, query, orderBy, limit, onSnapshot, getDocs } from 'firebase
 import { ArrowUpRight, ArrowDownRight, AlertTriangle, Clock, TrendingUp, Package, Bell, Download, X, Search, ChevronRight, CheckCircle2 } from 'lucide-vue-next';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import { downloadOrSharePDF } from '../utils/pdfHelper';
 
 const { t, locale } = useI18n();
 const transactions = ref<any[]>([]);
@@ -129,7 +130,8 @@ const exportTransactionsPDF = async () => {
       headStyles: { fillColor: [234, 88, 12] }
     });
 
-    doc.save(`transactions_report_${new Date().toISOString().slice(0, 10)}.pdf`);
+    const filename = `transactions_report_${new Date().toISOString().slice(0, 10)}.pdf`;
+    await downloadOrSharePDF(doc, filename);
     showNotification('success', t('common.success'));
   } catch (err: any) {
     showNotification('error', err.message || 'Error exporting PDF');
