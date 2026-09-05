@@ -16,6 +16,7 @@ const categorySearchQuery = ref('');
 const isCategoryDropdownOpen = ref(false);
 const deleteConfirmId = ref<string | null>(null);
 const categoryToDeleteId = ref<string | null>(null);
+const dropdownCatToDeleteId = ref<string | null>(null);
 const isDeleting = ref(false);
 const isDeletingCategory = ref(false);
 const notification = ref<{ type: 'success' | 'error', message: string } | null>(null);
@@ -82,8 +83,13 @@ const handleAddCategory = async () => {
 const handleDeleteCategory = async (id: string) => {
   try {
     isDeletingCategory.value = true;
+    const cat = categories.value.find(c => c.id === id);
     await deleteDoc(doc(db, 'categories', id));
+    if (cat && form.value.category === cat.name) {
+      form.value.category = '';
+    }
     categoryToDeleteId.value = null;
+    dropdownCatToDeleteId.value = null;
     showNotification('success', t('common.success'));
   } catch (err: any) {
     showNotification('error', t('common.error'));
@@ -272,16 +278,16 @@ const selectCategory = (catName: string) => {
     </div>
 
     <!-- Modal -->
-    <div v-if="showModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-white w-full max-w-2xl rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden animate-in slide-in-from-bottom sm:zoom-in duration-200 h-[90vh] sm:h-auto overflow-y-auto">
-        <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between sticky top-0 bg-white z-10">
+    <div v-if="showModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+      <div class="bg-white w-full max-w-2xl rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden animate-in slide-in-from-bottom sm:zoom-in duration-200 flex flex-col max-h-[90dvh] sm:max-h-[90vh]">
+        <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between shrink-0 bg-white z-10">
           <h3 class="text-xl font-bold">{{ editingProduct ? t('products.editProduct') : t('products.addNew') }}</h3>
           <button @click="showModal = false" class="p-2 hover:bg-gray-100 rounded-lg">
             <component :is="X" class="w-6 h-6" />
           </button>
         </div>
         
-        <form @submit.prevent="handleSubmit" class="p-6 space-y-6">
+        <form @submit.prevent="handleSubmit" class="p-6 space-y-6 overflow-y-auto flex-1 overscroll-contain">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div class="space-y-2">
               <label class="text-sm font-semibold text-gray-700">{{ t('common.name') }}</label>
@@ -292,17 +298,17 @@ const selectCategory = (catName: string) => {
               <div class="flex gap-2">
                 <div class="relative flex-1">
                   <div 
-                    @click="isCategoryDropdownOpen = !isCategoryDropdownOpen"
+                    @click="isCategoryDropdownOpen = !isCategoryDropdownOpen; dropdownCatToDeleteId = null"
                     class="w-full px-4 py-2 border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500 bg-white flex items-center justify-between cursor-pointer"
                   >
-                    <span :class="form.category ? 'text-gray-900' : 'text-gray-400'">
+                    <span :class="form.category ? 'text-gray-900 font-medium' : 'text-gray-400'">
                       {{ form.category || t('products.selectCategory') }}
                     </span>
                     <component :is="ChevronDown" class="w-4 h-4 text-gray-400 transition-transform" :class="isCategoryDropdownOpen ? 'rotate-180' : ''" />
                   </div>
 
                   <!-- Custom Dropdown -->
-                  <div v-if="isCategoryDropdownOpen" class="absolute top-full left-0 right-0 mt-2 bg-white border border-[#E5E5E5] rounded-xl shadow-xl z-[100] p-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div v-if="isCategoryDropdownOpen" class="absolute top-full left-0 right-0 mt-2 bg-white border border-[#E5E5E5] rounded-xl shadow-xl z-[100] p-2 animate-in fade-in slide-in-from-top-2 duration-200 min-w-[240px]">
                     <input 
                       v-model="categorySearchQuery"
                       type="text"
@@ -310,22 +316,78 @@ const selectCategory = (catName: string) => {
                       class="w-full px-3 py-2 bg-gray-50 border border-transparent rounded-lg mb-2 text-sm outline-none focus:bg-white focus:border-orange-200"
                       @click.stop
                     />
-                    <div class="max-h-[200px] overflow-y-auto space-y-1">
-                      <button 
-                        type="button"
+                    <div class="max-h-[220px] overflow-y-auto space-y-1">
+                      <div 
                         v-for="cat in filteredCategories" 
                         :key="cat.id"
-                        @click="selectCategory(cat.name)"
-                        class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center justify-between group"
+                        class="rounded-lg transition-colors overflow-hidden"
+                        :class="dropdownCatToDeleteId === cat.id ? 'bg-red-50 border border-red-200' : 'hover:bg-orange-50'"
                       >
-                        {{ cat.name }}
-                        <CheckCircle2 v-if="form.category === cat.name" class="w-4 h-4 text-orange-600" />
-                      </button>
+                        <!-- Normal Row -->
+                        <div v-if="dropdownCatToDeleteId !== cat.id" class="flex items-center justify-between px-2.5 py-1.5 group">
+                          <button 
+                            type="button"
+                            @click="selectCategory(cat.name)"
+                            class="flex-1 text-left text-sm py-0.5 flex items-center justify-between text-gray-800 group-hover:text-orange-600 transition-colors"
+                          >
+                            <span>{{ cat.name }}</span>
+                            <CheckCircle2 v-if="form.category === cat.name" class="w-4 h-4 text-orange-600 shrink-0 ml-2" />
+                          </button>
+
+                          <!-- Delete Category Button -->
+                          <button 
+                            type="button"
+                            @click.stop="dropdownCatToDeleteId = cat.id"
+                            class="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-100/70 rounded-md transition-all shrink-0 ml-1"
+                            :title="t('common.delete')"
+                          >
+                            <Trash2 class="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <!-- Delete Confirmation Inline in Dropdown -->
+                        <div v-else class="p-2 space-y-2 animate-in fade-in duration-150" @click.stop>
+                          <div class="text-xs font-semibold text-red-700 flex items-center justify-between">
+                            <span class="truncate">{{ t('common.delete') }}: {{ cat.name }}?</span>
+                          </div>
+                          <div class="flex gap-1.5">
+                            <button 
+                              type="button"
+                              @click.stop="dropdownCatToDeleteId = null" 
+                              class="flex-1 py-1 px-2 text-xs bg-white text-gray-700 border border-gray-200 rounded-md hover:bg-gray-100 font-medium"
+                            >
+                              {{ t('common.cancel') }}
+                            </button>
+                            <button 
+                              type="button"
+                              @click.stop="handleDeleteCategory(cat.id)" 
+                              :disabled="isDeletingCategory"
+                              class="flex-1 py-1 px-2 text-xs bg-red-600 text-white rounded-md hover:bg-red-700 font-medium flex items-center justify-center gap-1 shadow-xs"
+                            >
+                              <span v-if="isDeletingCategory" class="w-2 h-2 border border-white/30 border-t-white rounded-full animate-spin"></span>
+                              {{ t('common.delete') }}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
                       <p v-if="filteredCategories.length === 0" class="text-xs text-gray-400 text-center py-4">{{ t('common.noResults') || 'No results' }}</p>
+                    </div>
+
+                    <!-- Manage / Add category quick link in dropdown -->
+                    <div class="pt-2 mt-1 border-t border-gray-100 flex items-center justify-between">
+                      <button 
+                        type="button" 
+                        @click.stop="isCategoryDropdownOpen = false; showCategoryModal = true" 
+                        class="text-xs text-orange-600 hover:text-orange-700 font-semibold flex items-center gap-1 w-full justify-center py-1.5 rounded-lg hover:bg-orange-50 transition-colors"
+                      >
+                        <Plus class="w-3.5 h-3.5" />
+                        {{ t('products.newCategory') }} / {{ t('common.manage') || 'Manage' }}
+                      </button>
                     </div>
                   </div>
                   <!-- Dropdown Overlay -->
-                  <div v-if="isCategoryDropdownOpen" class="fixed inset-0 z-[95]" @click="isCategoryDropdownOpen = false"></div>
+                  <div v-if="isCategoryDropdownOpen" class="fixed inset-0 z-[95]" @click="isCategoryDropdownOpen = false; dropdownCatToDeleteId = null"></div>
                 </div>
                 <button type="button" @click="showCategoryModal = true" class="p-2 border border-orange-200 text-orange-600 rounded-xl hover:bg-orange-50 transition-all bg-white relative z-10">
                   <Plus class="w-5 h-5" />
@@ -427,15 +489,15 @@ const selectCategory = (catName: string) => {
       </div>
     </div>
     <!-- New Category Modal -->
-    <div v-if="showCategoryModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[90] flex items-center justify-center p-4">
-      <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl overflow-hidden animate-in zoom-in duration-200">
-        <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between">
+    <div v-if="showCategoryModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[90] flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl overflow-hidden animate-in zoom-in duration-200 flex flex-col max-h-[90dvh]">
+        <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between shrink-0 bg-white">
           <h3 class="text-xl font-bold">{{ editingCategory ? t('products.editCategory') : t('products.newCategory') }}</h3>
           <button @click="showCategoryModal = false; cancelEditCategory()" class="p-2 hover:bg-gray-100 rounded-lg">
             <X class="w-6 h-6" />
           </button>
         </div>
-        <div class="p-6 space-y-4">
+        <div class="p-6 space-y-4 overflow-y-auto flex-1 overscroll-contain">
           <div class="space-y-2">
             <label class="text-sm font-semibold text-gray-700">{{ t('products.categoryName') }}</label>
             <div class="flex gap-2">
@@ -452,27 +514,27 @@ const selectCategory = (catName: string) => {
           <div class="pt-4 border-t border-[#E5E5E5]">
             <p class="text-xs font-bold text-gray-400 uppercase mb-3">{{ t('common.existing') }}</p>
             <div class="max-h-[200px] overflow-y-auto space-y-2">
-              <div v-for="cat in categories" :key="cat.id" class="flex flex-col p-2 bg-gray-50 rounded-xl group border border-transparent hover:border-orange-100 transition-all">
+              <div v-for="cat in categories" :key="cat.id" class="flex flex-col p-2.5 bg-gray-50 rounded-xl group border border-transparent hover:border-orange-100 transition-all">
                 <div class="flex items-center justify-between">
-                  <span class="text-sm font-medium">{{ cat.name }}</span>
-                  <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button @click="startEditCategory(cat)" class="p-1.5 hover:bg-white rounded-lg text-gray-600 shadow-sm">
+                  <span class="text-sm font-medium text-gray-800">{{ cat.name }}</span>
+                  <div class="flex items-center gap-1">
+                    <button @click="startEditCategory(cat)" class="p-1.5 hover:bg-white rounded-lg text-gray-500 hover:text-orange-600 shadow-xs transition-colors" :title="t('products.editCategory')">
                       <component :is="Edit2" class="w-3.5 h-3.5" />
                     </button>
-                    <button @click="categoryToDeleteId = cat.id" class="p-1.5 hover:bg-red-50 rounded-lg text-red-600 shadow-sm border border-transparent hover:border-red-100">
+                    <button @click="categoryToDeleteId = cat.id" class="p-1.5 hover:bg-red-50 rounded-lg text-red-500 hover:text-red-700 shadow-xs border border-transparent hover:border-red-100 transition-colors" :title="t('common.delete')">
                       <component :is="Trash2" class="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
                 <!-- Inline Confirmation -->
-                <div v-if="categoryToDeleteId === cat.id" class="mt-2 p-2 bg-red-100/50 rounded-lg animate-in slide-in-from-top-2 duration-200">
-                  <p class="text-[10px] font-bold text-red-600 uppercase mb-2">{{ t('products.deleteConfirm') }}</p>
+                <div v-if="categoryToDeleteId === cat.id" class="mt-2 p-2 bg-red-100/60 rounded-lg animate-in slide-in-from-top-2 duration-200">
+                  <p class="text-xs font-semibold text-red-700 mb-2">{{ t('products.deleteCategoryConfirm') }}</p>
                   <div class="flex gap-2">
-                    <button @click="categoryToDeleteId = null" class="flex-1 px-2 py-1 bg-white text-gray-600 text-[10px] font-bold rounded-md shadow-sm">
+                    <button @click="categoryToDeleteId = null" class="flex-1 px-2 py-1 bg-white text-gray-700 text-xs font-semibold rounded-md shadow-xs hover:bg-gray-50">
                       {{ t('common.cancel') }}
                     </button>
-                    <button @click="handleDeleteCategory(cat.id)" :disabled="isDeletingCategory" class="flex-1 px-2 py-1 bg-red-600 text-white text-[10px] font-bold rounded-md shadow-sm flex items-center justify-center gap-1">
-                      <span v-if="isDeletingCategory" class="w-2 h-2 border border-white/30 border-t-white rounded-full animate-spin"></span>
+                    <button @click="handleDeleteCategory(cat.id)" :disabled="isDeletingCategory" class="flex-1 px-2 py-1 bg-red-600 text-white text-xs font-semibold rounded-md shadow-xs flex items-center justify-center gap-1 hover:bg-red-700">
+                      <span v-if="isDeletingCategory" class="w-2.5 h-2.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                       {{ t('common.delete') }}
                     </button>
                   </div>

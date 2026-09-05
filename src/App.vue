@@ -135,16 +135,16 @@ const handleLogout = async () => {
 
     <!-- Main Content -->
     <main :class="[{ 'lg:pl-64': user && locale !== 'ar', 'lg:pr-64': user && locale === 'ar' }]" class="min-h-screen transition-all duration-300">
-      <header v-if="user" class="h-16 bg-white border-b border-[#E5E5E5] flex items-center justify-between px-4 md:px-8 sticky top-0 z-40">
-        <div class="flex items-center gap-4">
+      <header v-if="user" class="h-16 bg-white border-b border-[#E5E5E5] flex items-center justify-between px-3 sm:px-4 md:px-8 sticky top-0 z-40">
+        <div class="flex items-center gap-2 sm:gap-4">
           <button @click="toggleMobileMenu" class="lg:hidden p-2 hover:bg-[#F5F5F5] rounded-lg">
             <component :is="Menu" class="w-6 h-6 text-gray-500" />
           </button>
-          <h2 class="text-lg font-medium capitalize">{{ t('nav.' + ($route.name?.toString() || 'dashboard')) }}</h2>
+          <h2 class="text-lg font-bold capitalize">{{ t('nav.' + ($route.name?.toString() || 'dashboard')) }}</h2>
         </div>
-        <div class="flex items-center gap-2 md:gap-4">
+        <div class="flex items-center gap-1.5 sm:gap-4">
           <!-- Language Selector -->
-          <div class="flex items-center bg-gray-50 rounded-lg p-1 border border-gray-200">
+          <div class="flex items-center bg-gray-50 rounded-lg p-0.5 sm:p-1 border border-gray-200">
             <button 
               @click="setLocale('en')" 
               class="px-2 py-1 text-xs font-semibold rounded transition-all"
@@ -169,7 +169,7 @@ const handleLogout = async () => {
         </div>
       </header>
       
-      <div class="p-4 md:p-8">
+      <div class="p-2 sm:p-4 md:p-8 max-w-full">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />

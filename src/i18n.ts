@@ -24,7 +24,8 @@ const messages = {
       noAlerts: 'All systems clear. No alerts at this time.',
       lowStock: '{name} is low on stock',
       nearExpiry: '{name} is nearing expiry',
-      noTransactions: 'No transactions recorded yet.'
+      noTransactions: 'No transactions recorded yet.',
+      exportTransactions: 'Export Transactions (PDF)'
     },
     common: {
       add: 'Add',
@@ -71,7 +72,27 @@ const messages = {
       sale: 'Sale',
       purchase: 'Purchase',
       cost: 'Cost',
-      revenue: 'Revenue'
+      revenue: 'Revenue',
+      discount: 'Discount',
+      paidAmount: 'Paid Amount',
+      remaining: 'Remaining',
+      dealDetails: 'Deal Details',
+      totalDeals: 'Total Deals',
+      totalPaid: 'Total Paid',
+      totalRest: 'Balance Due',
+      alreadyPaid: 'Already Paid',
+      remainingRest: 'Remaining Balance',
+      orders: 'Orders',
+      details: 'Details',
+      margin: 'Profit Margin',
+      inStock: 'In Stock',
+      outOfStock: 'Out of Stock',
+      call: 'Call',
+      exportPDF: 'Export as PDF',
+      allProducts: 'All Products',
+      revenueDetails: 'Revenue & Financial Details',
+      alertsTitle: 'System Alerts & Warnings',
+      close: 'Close'
     },
     auth: {
       signIn: 'Sign In',
@@ -109,7 +130,8 @@ const messages = {
       newCategory: 'New Category',
       editCategory: 'Edit Category',
       categoryName: 'Category Name',
-      selectCategory: 'Select Category'
+      selectCategory: 'Select Category',
+      deleteCategoryConfirm: 'Are you sure you want to delete this category?'
     },
     contacts: {
       title: 'Contacts',
@@ -173,7 +195,8 @@ const messages = {
       noAlerts: 'Tous les systèmes sont opérationnels. Aucune alerte.',
       lowStock: '{name} est en rupture de stock',
       nearExpiry: '{name} approche de l expiration',
-      noTransactions: 'Aucune transaction enregistrée.'
+      noTransactions: 'Aucune transaction enregistrée.',
+      exportTransactions: 'Exporter les transactions (PDF)'
     },
     common: {
       add: 'Ajouter',
@@ -220,7 +243,27 @@ const messages = {
       sale: 'Vente',
       purchase: 'Achat',
       cost: 'Coût',
-      revenue: 'Revenu'
+      revenue: 'Revenu',
+      discount: 'Remise',
+      paidAmount: 'Montant Payé',
+      remaining: 'Reste à Payer',
+      dealDetails: 'Détails des Transactions',
+      totalDeals: 'Total Transactions',
+      totalPaid: 'Total Payé',
+      totalRest: 'Reste Total',
+      alreadyPaid: 'Déjà Payé',
+      remainingRest: 'Reste à Payer',
+      orders: 'Commandes',
+      details: 'Détails',
+      margin: 'Marge Bénéficiaire',
+      inStock: 'En Stock',
+      outOfStock: 'Rupture de Stock',
+      call: 'Appeler',
+      exportPDF: 'Exporter en PDF',
+      allProducts: 'Tous les Produits',
+      revenueDetails: 'Détails Financiers & Revenus',
+      alertsTitle: 'Alertes & Avertissements',
+      close: 'Fermer'
     },
     auth: {
       signIn: 'Se connecter',
@@ -258,7 +301,8 @@ const messages = {
       newCategory: 'Nouvelle catégorie',
       editCategory: 'Modifier la catégorie',
       categoryName: 'Nom de la catégorie',
-      selectCategory: 'Sélectionner une catégorie'
+      selectCategory: 'Sélectionner une catégorie',
+      deleteCategoryConfirm: 'Êtes-vous sûr de vouloir supprimer cette catégorie ?'
     },
     contacts: {
       title: 'Contacts',
@@ -322,7 +366,8 @@ const messages = {
       noAlerts: 'كل الأنظمة تعمل بشكل جيد. لا توجد تنبيهات.',
       lowStock: 'المخزون منخفض لـ {name}',
       nearExpiry: 'قرب تاريخ انتهاء {name}',
-      noTransactions: 'لم يتم تسجيل أي معاملات بعد.'
+      noTransactions: 'لم يتم تسجيل أي معاملات بعد.',
+      exportTransactions: 'تصدير الحركات (PDF)'
     },
     common: {
       add: 'إضافة',
@@ -369,7 +414,27 @@ const messages = {
       sale: 'بيع',
       purchase: 'شراء',
       cost: 'التكلفة',
-      revenue: 'الإيرادات'
+      revenue: 'الإيرادات',
+      discount: 'التخفيض',
+      paidAmount: 'المبلغ المدفوع',
+      remaining: 'المبلغ المتبقي',
+      dealDetails: 'تفاصيل المعاملات',
+      totalDeals: 'إجمالي المعاملات',
+      totalPaid: 'إجمالي المدفوع',
+      totalRest: 'إجمالي الباقي',
+      alreadyPaid: 'المبلغ المدفوع',
+      remainingRest: 'المبلغ المتبقي',
+      orders: 'الطلبيات',
+      details: 'التفاصيل',
+      margin: 'الهامش الربحي',
+      inStock: 'في المخزون',
+      outOfStock: 'نفد من المخزون',
+      call: 'اتصال',
+      exportPDF: 'تصدير كملف PDF',
+      allProducts: 'جميع المنتجات',
+      revenueDetails: 'تفاصيل الإيرادات والمالية',
+      alertsTitle: 'تنبيهات النظام والتحذيرات',
+      close: 'إغلاق'
     },
     auth: {
       signIn: 'تسجيل الدخول',
@@ -407,7 +472,8 @@ const messages = {
       newCategory: 'فئة جديدة',
       editCategory: 'تعديل الفئة',
       categoryName: 'اسم الفئة',
-      selectCategory: 'اختر الفئة'
+      selectCategory: 'اختر الفئة',
+      deleteCategoryConfirm: 'هل أنت متأكد من حذف هذه الفئة؟'
     },
     contacts: {
       title: 'جهات الاتصال',
