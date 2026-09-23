@@ -301,7 +301,7 @@ const filteredContacts = computed(() => {
     </div>
 
     <!-- Deals Details Modal for Selected Contact -->
-    <div v-if="showDealsModal && selectedContactForDeals" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[75] flex items-center justify-center p-4 overflow-y-auto">
+    <div v-if="showDealsModal && selectedContactForDeals" @click.self="showDealsModal = false" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[75] flex items-center justify-center p-4 overflow-y-auto">
       <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden animate-in zoom-in duration-200 flex flex-col max-h-[90vh]">
         <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between bg-white shrink-0">
           <div>
@@ -404,7 +404,7 @@ const filteredContacts = computed(() => {
     </div>
 
     <!-- Contact Edit/Create Modal -->
-    <div v-if="showModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+    <div v-if="showModal" @click.self="showModal = false" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
       <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden animate-in slide-in-from-bottom sm:zoom-in duration-200 flex flex-col max-h-[90dvh] sm:max-h-[90vh]">
         <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between shrink-0 bg-white">
           <h3 class="text-xl font-bold">{{ editingContact ? t('contacts.editContact') : t('contacts.addNew') }}</h3>

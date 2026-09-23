@@ -135,7 +135,11 @@ const handleLogout = async () => {
 
     <!-- Main Content -->
     <main :class="[{ 'lg:pl-64': user && locale !== 'ar', 'lg:pr-64': user && locale === 'ar' }]" class="min-h-screen transition-all duration-300">
-      <header v-if="user" class="h-16 bg-white border-b border-[#E5E5E5] flex items-center justify-between px-3 sm:px-4 md:px-8 sticky top-0 z-40">
+      <header 
+        v-if="user" 
+        class="h-16 bg-white border-b border-[#E5E5E5] flex items-center justify-between px-3 sm:px-4 md:px-8 fixed top-0 inset-x-0 z-40 transition-all duration-300"
+        :class="[{ 'lg:left-64 left-0': locale !== 'ar', 'lg:right-64 right-0': locale === 'ar' }]"
+      >
         <div class="flex items-center gap-2 sm:gap-4">
           <button @click="toggleMobileMenu" class="lg:hidden p-2 hover:bg-[#F5F5F5] rounded-lg">
             <component :is="Menu" class="w-6 h-6 text-gray-500" />
@@ -164,7 +168,7 @@ const handleLogout = async () => {
         </div>
       </header>
       
-      <div class="p-2 sm:p-4 md:p-8 max-w-full">
+      <div class="pt-20 p-2 sm:p-4 md:p-8 max-w-full">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />

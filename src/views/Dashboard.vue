@@ -310,7 +310,7 @@ const exportTransactionsPDF = async () => {
 
     <!-- DETAIL POPUP MODALS -->
     <!-- 1. All Products Modal -->
-    <div v-if="activeModal === 'products'" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div v-if="activeModal === 'products'" @click.self="activeModal = null" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in duration-200 flex flex-col max-h-[90vh]">
         <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between bg-white shrink-0">
           <div class="flex items-center gap-2">
@@ -340,9 +340,9 @@ const exportTransactionsPDF = async () => {
           </div>
 
           <!-- Product Table -->
-          <div class="border border-[#E5E5E5] rounded-xl overflow-hidden">
-            <table class="w-full text-left text-sm">
-              <thead class="bg-gray-50 text-xs font-bold text-gray-500 uppercase border-b">
+          <div class="border border-[#E5E5E5] rounded-xl overflow-x-auto">
+            <table class="w-full text-left text-sm min-w-[550px]">
+              <thead class="bg-gray-50 text-xs font-bold text-gray-500 uppercase border-b whitespace-nowrap">
                 <tr>
                   <th class="px-4 py-3">{{ t('common.name') }}</th>
                   <th class="px-4 py-3">{{ t('common.category') }}</th>
@@ -351,7 +351,7 @@ const exportTransactionsPDF = async () => {
                   <th class="px-4 py-3">{{ t('common.status') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-gray-100">
+              <tbody class="divide-y divide-gray-100 whitespace-nowrap">
                 <tr v-for="p in modalFilteredProducts" :key="p.id" class="hover:bg-gray-50">
                   <td class="px-4 py-2.5 font-bold text-gray-900">{{ p.name }}</td>
                   <td class="px-4 py-2.5 text-gray-600 text-xs">{{ p.category || '--' }}</td>
@@ -379,7 +379,7 @@ const exportTransactionsPDF = async () => {
     </div>
 
     <!-- 2. Stock Value Breakdown Modal -->
-    <div v-if="activeModal === 'value'" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div v-if="activeModal === 'value'" @click.self="activeModal = null" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in duration-200 flex flex-col max-h-[90vh]">
         <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between bg-white shrink-0">
           <div class="flex items-center gap-2">
@@ -414,9 +414,9 @@ const exportTransactionsPDF = async () => {
           </div>
 
           <!-- Products value table -->
-          <div class="border border-[#E5E5E5] rounded-xl overflow-hidden">
-            <table class="w-full text-left text-sm">
-              <thead class="bg-gray-50 text-xs font-bold text-gray-500 uppercase border-b">
+          <div class="border border-[#E5E5E5] rounded-xl overflow-x-auto">
+            <table class="w-full text-left text-sm min-w-[600px]">
+              <thead class="bg-gray-50 text-xs font-bold text-gray-500 uppercase border-b whitespace-nowrap">
                 <tr>
                   <th class="px-4 py-3">{{ t('common.name') }}</th>
                   <th class="px-4 py-3">{{ t('common.quantity') }}</th>
@@ -425,7 +425,7 @@ const exportTransactionsPDF = async () => {
                   <th class="px-4 py-3">{{ t('orders.subtotal') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-gray-100">
+              <tbody class="divide-y divide-gray-100 whitespace-nowrap">
                 <tr v-for="p in products" :key="p.id" class="hover:bg-gray-50">
                   <td class="px-4 py-2.5 font-bold text-gray-900">{{ p.name }}</td>
                   <td class="px-4 py-2.5 font-mono">{{ p.stock }}</td>
@@ -443,7 +443,7 @@ const exportTransactionsPDF = async () => {
     </div>
 
     <!-- 3. Alerts Detail Modal -->
-    <div v-if="activeModal === 'alerts'" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div v-if="activeModal === 'alerts'" @click.self="activeModal = null" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in duration-200 flex flex-col max-h-[90vh]">
         <div class="px-6 py-4 border-b border-[#E5E5E5] flex items-center justify-between bg-white shrink-0">
           <div class="flex items-center gap-2">
