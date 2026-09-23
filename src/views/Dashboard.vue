@@ -11,6 +11,8 @@ import { downloadOrSharePDF } from '../utils/pdfHelper';
 const { t, locale } = useI18n();
 const transactions = ref<any[]>([]);
 const products = ref<any[]>([]);
+const contacts = ref<any[]>([]);
+const orders = ref<any[]>([]);
 const loading = ref(true);
 const exportingPdf = ref(false);
 
@@ -44,7 +46,48 @@ onMounted(() => {
     handleFirestoreError(error, OperationType.GET, 'products');
     loading.value = false;
   });
+
+  // Listen to contacts
+  onSnapshot(query(collection(db, 'contacts')), (snapshot) => {
+    contacts.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  });
+
+  // Listen to orders
+  onSnapshot(query(collection(db, 'orders')), (snapshot) => {
+    orders.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  });
 });
+
+const getContactInfo = (tx: any) => {
+  const cId = tx.contactId || tx.clientId;
+  if (cId) {
+    const contact = contacts.value.find(c => c.id === cId);
+    if (contact) {
+      return { name: contact.name, type: contact.type || 'client' };
+    }
+  }
+
+  if (tx.orderId) {
+    const order = orders.value.find(o => o.id === tx.orderId);
+    if (order) {
+      if (order.clientId) {
+        const contact = contacts.value.find(c => c.id === order.clientId);
+        if (contact) return { name: contact.name, type: contact.type || 'client' };
+      }
+      const orderType = order.type === 'purchase' ? 'supplier' : 'client';
+      if (tx.contactName || tx.clientName) {
+        return { name: tx.contactName || tx.clientName, type: orderType };
+      }
+    }
+  }
+
+  if (tx.contactName || tx.clientName) {
+    const fallbackType = tx.contactType || (tx.type === 'in' ? 'supplier' : 'client');
+    return { name: tx.contactName || tx.clientName, type: fallbackType };
+  }
+
+  return null;
+};
 
 const lowStockProducts = computed(() => {
   return products.value.filter(p => p.stock <= (p.minStock || 5));
@@ -113,10 +156,13 @@ const exportTransactionsPDF = async () => {
 
     const tableRows = allTx.map((tx: any) => {
       const prodName = tx.productName || products.value.find(p => p.id === tx.productId)?.name || 'Unknown';
+      const info = getContactInfo(tx);
+      const contactText = info ? `${info.name} (${info.type.toUpperCase()})` : '--';
       const isStockIn = tx.type === 'in';
       return [
         new Date(tx.date).toLocaleDateString() + ' ' + new Date(tx.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         prodName,
+        contactText,
         isStockIn ? 'STOCK IN (Entree)' : 'STOCK OUT (Sortie)',
         tx.quantity
       ];
@@ -124,7 +170,7 @@ const exportTransactionsPDF = async () => {
 
     (doc as any).autoTable({
       startY: 46,
-      head: [['Date', 'Produit / Product', 'Type', 'Quantite / Qty']],
+      head: [['Date', 'Produit / Product', 'Client / Supplier', 'Type', 'Quantite / Qty']],
       body: tableRows,
       theme: 'striped',
       headStyles: { fillColor: [234, 88, 12] }
@@ -279,18 +325,33 @@ const exportTransactionsPDF = async () => {
         </div>
         
         <div class="bg-white rounded-2xl border border-[#E5E5E5] shadow-sm overflow-x-auto">
-          <table class="w-full text-left min-w-[480px]">
-            <thead class="bg-gray-50 border-b border-[#E5E5E5]">
+          <table class="w-full text-left min-w-[560px]">
+            <thead class="bg-gray-50 border-b border-[#E5E5E5] whitespace-nowrap">
               <tr>
                 <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ t('common.name') }}</th>
+                <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ t('common.client') }} / {{ t('common.supplier') }}</th>
                 <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ t('common.type') }}</th>
                 <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ t('common.qty') }}</th>
                 <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ t('common.date') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[#E5E5E5]">
+            <tbody class="divide-y divide-[#E5E5E5] whitespace-nowrap">
               <tr v-for="tx in transactions" :key="tx.id" class="hover:bg-gray-50 transition-colors">
                 <td class="px-5 py-3.5 font-medium text-sm text-gray-900">{{ tx.productName || products.find(p => p.id === tx.productId)?.name || t('common.unknown') }}</td>
+                <td class="px-5 py-3.5 text-sm font-semibold">
+                  <div v-if="getContactInfo(tx)" class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-bold text-gray-900">{{ getContactInfo(tx)?.name }}</span>
+                    <span 
+                      :class="getContactInfo(tx)?.type === 'supplier' 
+                        ? 'text-purple-700 bg-purple-50 border-purple-200' 
+                        : 'text-blue-700 bg-blue-50 border-blue-200'" 
+                      class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border uppercase tracking-wider"
+                    >
+                      {{ t('common.' + (getContactInfo(tx)?.type || 'client')) }}
+                    </span>
+                  </div>
+                  <span v-else class="text-gray-400 text-xs italic">--</span>
+                </td>
                 <td class="px-5 py-3.5">
                   <span :class="tx.type === 'in' ? 'text-green-700 bg-green-50 border-green-100' : 'text-orange-700 bg-orange-50 border-orange-100'" class="px-2 py-0.5 rounded-md text-xs font-bold border uppercase">
                     {{ tx.type }}
@@ -300,7 +361,7 @@ const exportTransactionsPDF = async () => {
                 <td class="px-5 py-3.5 text-xs text-gray-500">{{ formatDate(tx.date) }}</td>
               </tr>
               <tr v-if="transactions.length === 0">
-                <td colspan="4" class="px-6 py-12 text-center text-gray-500">{{ t('dashboard.noTransactions') }}</td>
+                <td colspan="5" class="px-6 py-12 text-center text-gray-500">{{ t('dashboard.noTransactions') }}</td>
               </tr>
             </tbody>
           </table>
@@ -421,7 +482,7 @@ const exportTransactionsPDF = async () => {
                   <th class="px-4 py-3">{{ t('common.name') }}</th>
                   <th class="px-4 py-3">{{ t('common.quantity') }}</th>
                   <th class="px-4 py-3">{{ t('common.price') }}</th>
-                  <th class="px-4 py-3">{{ t('products.purchasePrice') }}</th>
+                  <th class="px-4 py-3">{{ t('common.purchasePrice') }}</th>
                   <th class="px-4 py-3">{{ t('orders.subtotal') }}</th>
                 </tr>
               </thead>

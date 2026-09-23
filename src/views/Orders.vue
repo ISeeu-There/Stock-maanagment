@@ -215,6 +215,11 @@ const handleSubmit = async () => {
       const orderRef = doc(collection(db, 'orders'));
       transaction.set(orderRef, orderData);
 
+      // Get selected contact name & type for transactions
+      const selectedContact = contacts.value.find(c => c.id === newOrder.value.clientId);
+      const contactName = selectedContact?.name || '';
+      const contactType = selectedContact?.type || (newOrder.value.type === 'purchase' ? 'supplier' : 'client');
+
       // Update Stock and Create Transactions
       for (const item of newOrder.value.items) {
         const productRef = doc(db, 'products', item.productId);
@@ -234,6 +239,9 @@ const handleSubmit = async () => {
         transaction.set(txRef, {
           productId: item.productId,
           productName: productData.name,
+          contactId: newOrder.value.clientId,
+          contactName: contactName,
+          contactType: contactType,
           type: isSale ? 'out' : 'in',
           quantity: item.quantity,
           date: new Date().toISOString(),
@@ -379,7 +387,14 @@ const generatePDF = async (order: any) => {
       body: tableData,
       foot: footData,
       theme: 'striped',
-      footStyles: { fillColor: [245, 245, 245], textColor: [20, 20, 20], fontStyle: 'bold' }
+      headStyles: { fillColor: [234, 88, 12] },
+      footStyles: { fillColor: [245, 245, 245], textColor: [20, 20, 20], fontStyle: 'bold' },
+      columnStyles: {
+        0: { halign: 'left' },
+        1: { halign: 'center' },
+        2: { halign: 'right' },
+        3: { halign: 'right' }
+      }
     });
 
     const filename = `${isSale ? 'facture' : 'achat'}_${order.id.slice(0, 8)}.pdf`;
@@ -434,8 +449,8 @@ const filteredOrders = computed(() => {
 
     <!-- Orders Table -->
     <div class="bg-white rounded-2xl border border-[#E5E5E5] shadow-sm overflow-x-auto">
-      <table class="w-full text-left min-w-[800px]">
-        <thead class="bg-gray-50 border-b border-[#E5E5E5]">
+      <table class="w-full text-left min-w-[1000px]">
+        <thead class="bg-gray-50 border-b border-[#E5E5E5] whitespace-nowrap">
           <tr>
             <th class="px-5 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('orders.orderId') }}</th>
             <th class="px-5 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('common.name') }}</th>
@@ -445,10 +460,10 @@ const filteredOrders = computed(() => {
             <th class="px-5 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('common.paidAmount') }}</th>
             <th class="px-5 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('common.remaining') }}</th>
             <th class="px-5 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('common.date') }}</th>
-            <th class="px-5 py-4 text-xs font-semibold text-gray-500 uppercase">{{ t('common.actions') }}</th>
+            <th class="px-5 py-4 text-xs font-semibold text-gray-500 uppercase text-right">{{ t('common.actions') }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-[#E5E5E5]">
+        <tbody class="divide-y divide-[#E5E5E5] whitespace-nowrap">
           <tr v-for="order in filteredOrders" :key="order.id" class="hover:bg-gray-50 transition-colors">
             <td class="px-5 py-4 font-mono text-xs text-gray-500">#{{ order.id.slice(0, 8) }}</td>
             <td class="px-5 py-4 font-bold text-gray-900">{{ contacts.find(c => c.id === order.clientId)?.name || 'Unknown' }}</td>
@@ -512,26 +527,28 @@ const filteredOrders = computed(() => {
               </span>
             </td>
             <td class="px-5 py-4 text-xs text-gray-500">{{ new Date(order.date).toLocaleDateString() }}</td>
-            <td class="px-5 py-4 flex items-center gap-2">
-              <!-- ONLY close the save button when the total cost equals the paid amount -->
-              <button 
-                v-if="!isOrderFullyPaid(order)"
-                @click="openPaymentModal(order)" 
-                class="px-2.5 py-1 bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 shadow-xs"
-                title="Record payment"
-              >
-                <component :is="CreditCard" class="w-3.5 h-3.5 text-green-600" />
-                {{ t('common.save') }}
-              </button>
-              <button 
-                @click="generatePDF(order)" 
-                :disabled="generatingPdfId === order.id"
-                class="flex items-center gap-1.5 px-2.5 py-1 text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-lg font-bold text-xs transition-colors"
-              >
-                <span v-if="generatingPdfId === order.id" class="w-3 h-3 border border-blue-600/30 border-t-blue-600 rounded-full animate-spin"></span>
-                <component v-else :is="Download" class="w-3.5 h-3.5" />
-                PDF
-              </button>
+            <td class="px-5 py-4 text-right">
+              <div class="flex items-center justify-end gap-2">
+                <!-- ONLY close the save button when the total cost equals the paid amount -->
+                <button 
+                  v-if="!isOrderFullyPaid(order)"
+                  @click="openPaymentModal(order)" 
+                  class="px-2.5 py-1 bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 shadow-xs"
+                  title="Record payment"
+                >
+                  <component :is="CreditCard" class="w-3.5 h-3.5 text-green-600" />
+                  {{ t('common.save') }}
+                </button>
+                <button 
+                  @click="generatePDF(order)" 
+                  :disabled="generatingPdfId === order.id"
+                  class="flex items-center gap-1.5 px-2.5 py-1 text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 rounded-lg font-bold text-xs transition-colors"
+                >
+                  <span v-if="generatingPdfId === order.id" class="w-3 h-3 border border-blue-600/30 border-t-blue-600 rounded-full animate-spin"></span>
+                  <component v-else :is="Download" class="w-3.5 h-3.5" />
+                  PDF
+                </button>
+              </div>
             </td>
           </tr>
           <tr v-if="orders.length === 0">
@@ -642,31 +659,34 @@ const filteredOrders = computed(() => {
 
                   <!-- Quantity, Unit Price, and Line Total in a clean responsive grid -->
                   <div class="grid grid-cols-3 gap-2 sm:gap-4 pt-1">
-                    <div class="space-y-1">
-                      <label class="text-xs font-bold text-gray-500">{{ t('common.quantity') }}</label>
+                    <div class="space-y-1 min-w-0">
+                      <label class="text-xs font-bold text-gray-500 block truncate" :title="t('common.quantity')">{{ t('common.quantity') }}</label>
                       <input 
                         v-model.number="item.quantity" 
                         @input="syncFullPayment"
                         type="number" 
                         min="1" 
-                        class="w-full px-3 py-2 bg-white border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500 font-bold text-sm" 
+                        class="w-full px-2.5 py-2 bg-white border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500 font-bold text-xs sm:text-sm" 
                       />
                     </div>
-                    <div class="space-y-1">
-                      <label class="text-xs font-bold text-gray-500">{{ newOrder.type === 'sale' ? t('common.price') : t('products.purchasePrice') }}</label>
+                    <div class="space-y-1 min-w-0">
+                      <label class="text-xs font-bold text-gray-500 block truncate" :title="newOrder.type === 'sale' ? t('common.price') : t('common.purchasePrice')">
+                        {{ newOrder.type === 'sale' ? t('common.price') : t('common.purchasePrice') }}
+                      </label>
                       <input 
                         v-model.number="item.price" 
                         @input="syncFullPayment"
                         type="number" 
                         min="0"
                         step="any"
-                        class="w-full px-3 py-2 bg-white border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500 font-bold text-sm text-gray-800" 
+                        class="w-full px-2.5 py-2 bg-white border border-[#E5E5E5] rounded-xl outline-none focus:ring-2 focus:ring-orange-500 font-bold text-xs sm:text-sm text-gray-800" 
                       />
                     </div>
-                    <div class="space-y-1">
-                      <label class="text-xs font-bold text-gray-500">{{ t('orders.subtotal') }}</label>
-                      <div class="px-3 py-2 bg-gray-200/70 border border-gray-300 rounded-xl text-sm font-bold text-gray-800 truncate">
-                        {{ ((item.quantity || 0) * (item.price || 0)).toFixed(2) }} د.ج
+                    <div class="space-y-1 min-w-0">
+                      <label class="text-xs font-bold text-gray-500 block truncate" :title="t('orders.subtotal')">{{ t('orders.subtotal') }}</label>
+                      <div class="px-2 sm:px-3 py-2 bg-gray-100 border border-gray-200 rounded-xl text-xs sm:text-sm font-extrabold text-gray-900 flex items-center justify-between overflow-hidden" :title="((item.quantity || 0) * (item.price || 0)).toLocaleString() + ' د.ج'">
+                        <span class="truncate font-mono">{{ ((item.quantity || 0) * (item.price || 0)).toLocaleString() }}</span>
+                        <span class="text-[10px] text-gray-500 shrink-0 ml-0.5">د.ج</span>
                       </div>
                     </div>
                   </div>

@@ -58,7 +58,17 @@ router.beforeEach(async (to, from, next) => {
     });
   };
 
-  const user = auth.currentUser || await getCurrentUser();
+  let user = auth.currentUser || await getCurrentUser();
+
+  if (!user) {
+    try {
+      const { signInAnonymously } = await import('firebase/auth');
+      const cred = await signInAnonymously(auth);
+      user = cred.user;
+    } catch (e) {
+      console.error("Auto sign in failed:", e);
+    }
+  }
 
   if (to.meta.requiresAuth && !user) {
     next('/login');

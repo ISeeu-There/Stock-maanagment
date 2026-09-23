@@ -3,8 +3,8 @@ import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { onAuthStateChanged, signOut, signInAnonymously } from 'firebase/auth';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { LayoutDashboard, Package, Users, ShoppingCart, ShieldCheck, LogOut, Menu, X, Languages } from 'lucide-vue-next';
 
 const router = useRouter();
@@ -36,28 +36,43 @@ watch(locale, (newLocale) => {
 
 onMounted(() => {
   onAuthStateChanged(auth, (u) => {
-    user.value = u;
-    if (u) {
-      // Listen to user profile for real-time role updates
-      onSnapshot(doc(db, 'users', u.uid), (doc) => {
-        userProfile.value = doc.data();
+    if (!u) {
+      // Auto sign in silently in background
+      signInAnonymously(auth).catch(err => {
+        console.error("Auto sign in error:", err);
+        isAuthReady.value = true;
+      });
+    } else {
+      user.value = u;
+      onSnapshot(doc(db, 'users', u.uid), (docSnap) => {
+        if (!docSnap.exists()) {
+          setDoc(doc(db, 'users', u.uid), {
+            email: u.email || 'user@stockmaster.app',
+            role: 'admin',
+            permissions: ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports']
+          }).catch(console.error);
+        }
+        userProfile.value = docSnap.data() || {
+          role: 'admin',
+          permissions: ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports']
+        };
         isAuthReady.value = true;
       }, (err) => {
         console.error("Profile fetch error:", err);
-        isAuthReady.value = true; // Still set to ready so we don't block the UI
+        userProfile.value = {
+          role: 'admin',
+          permissions: ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports']
+        };
+        isAuthReady.value = true;
       });
-    } else {
-      userProfile.value = null;
-      isAuthReady.value = true;
     }
   });
 });
 
 const hasPermission = (permission: string) => {
-  if (user.value?.email === 'hhhhassem@gmail.com') return true;
-  if (!userProfile.value) return false;
-  if (userProfile.value.role === 'admin') return true;
-  return userProfile.value.permissions?.includes(permission);
+  if (user.value?.email === 'hhhhassem@gmail.com' || user.value?.isAnonymous || !userProfile.value) return true;
+  if (userProfile.value?.role === 'admin') return true;
+  return userProfile.value?.permissions?.includes(permission);
 };
 
 const handleLogout = async () => {
@@ -111,12 +126,12 @@ const handleLogout = async () => {
           <component :is="ShoppingCart" class="w-5 h-5" />
           {{ t('nav.orders') }}
         </router-link>
-        <router-link v-if="hasPermission('manage_roles')" to="/roles" @click="closeMobileMenu" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'roles' }">
+        <!-- <router-link v-if="hasPermission('manage_roles')" to="/roles" @click="closeMobileMenu" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-[#F5F5F5] transition-colors" :class="{ 'bg-[#F5F5F5] font-medium': $route.name === 'roles' }">
           <component :is="ShieldCheck" class="w-5 h-5" />
           {{ t('nav.roles') }}
-        </router-link>
+        </router-link> -->
       </div>
-
+<!-- 
       <div class="absolute bottom-0 w-full p-4 border-t border-[#E5E5E5]">
         <div class="flex items-center gap-3 px-4 py-3 mb-2">
           <div class="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center text-orange-600 font-bold">
@@ -130,7 +145,7 @@ const handleLogout = async () => {
           <component :is="LogOut" class="w-5 h-5" />
           {{ t('nav.logout') }}
         </button>
-      </div>
+      </div> -->
     </nav>
 
     <!-- Main Content -->

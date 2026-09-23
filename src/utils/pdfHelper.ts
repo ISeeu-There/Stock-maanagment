@@ -3,11 +3,12 @@
  * desktop, iOS Safari, Android Chrome, and webviews.
  */
 export async function downloadOrSharePDF(doc: any, filename: string): Promise<void> {
-  const blob: Blob = doc.output('blob');
+  const isMobile = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-  // Check if Web Share API is supported for files (iOS Safari 15+, Android Chrome)
-  if (typeof navigator !== 'undefined' && navigator.canShare) {
+  // Web Share API should ONLY be attempted on actual mobile devices
+  if (isMobile && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function') {
     try {
+      const blob: Blob = doc.output('blob');
       const file = new File([blob], filename, { type: 'application/pdf' });
       if (navigator.canShare({ files: [file] })) {
         await navigator.share({
@@ -17,39 +18,35 @@ export async function downloadOrSharePDF(doc: any, filename: string): Promise<vo
         return;
       }
     } catch (shareErr: any) {
-      // If the user cancelled the share sheet, return normally
       if (shareErr?.name === 'AbortError') {
         return;
       }
-      console.warn('Share API failed, falling back:', shareErr);
+      console.warn('Share API failed, falling back to direct save:', shareErr);
     }
   }
 
-  const isMobile = /iPhone|iPad|iPod|Android/i.test(
-    typeof navigator !== 'undefined' ? navigator.userAgent : ''
-  );
+  // Primary download handler for desktop and standard mobile download: doc.save(filename)
+  try {
+    if (typeof doc?.save === 'function') {
+      doc.save(filename);
+      return;
+    }
+  } catch (err) {
+    console.warn('doc.save failed, using blob link fallback:', err);
+  }
 
-  // For mobile devices where <a download> is frequently ignored by Safari/Chrome:
-  if (isMobile) {
+  // Backup fallback: create temporary <a> blob download element
+  if (typeof document !== 'undefined' && typeof URL !== 'undefined') {
+    const blob: Blob = doc.output('blob');
     const blobUrl = URL.createObjectURL(blob);
-
-    // Try creating a temporary link with target="_blank"
     const link = document.createElement('a');
     link.href = blobUrl;
     link.download = filename;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-
-    // Clean up memory after a generous delay
     setTimeout(() => {
       URL.revokeObjectURL(blobUrl);
-    }, 60000);
-    return;
+    }, 10000);
   }
-
-  // On desktop browsers, standard jsPDF doc.save handles file download cleanly
-  doc.save(filename);
 }
