@@ -100,13 +100,10 @@ const handleLogout = async () => {
       ]"
     >
       <div class="p-6 border-b border-[#E5E5E5] flex items-center justify-between">
-        <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
-          <component :is="Package" class="w-6 h-6 text-orange-600" />
-          StockMaster
+        <h1 class="text-lg font-extrabold tracking-tight flex items-center gap-2.5">
+          <img src="/logo.jpg" alt="StockMaster Pro" class="w-8 h-8 rounded-lg object-contain border border-gray-100 shadow-xs" />
+          <span>StockMaster <span class="text-orange-600 font-bold">Pro</span></span>
         </h1>
-        <button @click="closeMobileMenu" class="lg:hidden p-2 hover:bg-gray-100 rounded-lg">
-          <component :is="X" class="w-6 h-6 text-gray-500" />
-        </button>
       </div>
       
       <div class="mt-6 px-4 space-y-1">
