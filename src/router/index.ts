@@ -66,13 +66,13 @@ router.beforeEach(async (to, from, next) => {
       const cred = await signInAnonymously(auth);
       user = cred.user;
     } catch (e) {
-      console.error("Auto sign in failed:", e);
+      console.warn("Auto sign in failed or disabled in console, bypassing login route:", e);
+      // Fallback synthetic user to ensure login screen is NEVER shown on single-user app/APK
+      user = { uid: 'default-single-user', email: 'user@stockmaster.app', isAnonymous: true } as any;
     }
   }
 
-  if (to.meta.requiresAuth && !user) {
-    next('/login');
-  } else if ((to.name === 'login' || to.name === 'register') && user) {
+  if (to.name === 'login' || to.name === 'register') {
     next('/');
   } else {
     next();

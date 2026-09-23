@@ -39,7 +39,13 @@ onMounted(() => {
     if (!u) {
       // Auto sign in silently in background
       signInAnonymously(auth).catch(err => {
-        console.error("Auto sign in error:", err);
+        console.warn("Auto sign in error (Anonymous Auth might be disabled in Firebase Console):", err);
+        // Fallback user state so app works directly without login
+        user.value = { uid: 'default-single-user', email: 'user@stockmaster.app', isAnonymous: true } as any;
+        userProfile.value = {
+          role: 'admin',
+          permissions: ['manage_products', 'manage_contacts', 'manage_orders', 'manage_roles', 'view_reports']
+        };
         isAuthReady.value = true;
       });
     } else {
