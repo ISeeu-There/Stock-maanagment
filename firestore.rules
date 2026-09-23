@@ -102,44 +102,9 @@ service cloud.firestore {
     // Rules
     // ===============================================================
 
-    match /users/{userId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && (
-        (request.auth.uid == userId && 
-         (request.resource.data.email == "hhhhassem@gmail.com" ? request.resource.data.role == "admin" : request.resource.data.role == "staff")
-        ) || isAdmin()
-      );
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
-    }
-
-    match /products/{productId} {
-      allow read: if isAuthenticated();
-      allow create, update, delete: if hasPermission('manage_products');
-    }
-
-    match /categories/{categoryId} {
-      allow read: if isAuthenticated();
-      allow create, update, delete: if hasPermission('manage_products');
-    }
-
-    match /contacts/{contactId} {
-      allow read: if isAuthenticated();
-      allow create, update: if hasPermission('manage_contacts');
-      allow delete: if isAdmin();
-    }
-
-    match /orders/{orderId} {
-      allow read: if isAuthenticated();
-      allow create: if hasPermission('manage_orders');
-      allow update: if hasPermission('manage_orders');
-      allow delete: if isAdmin();
-    }
-
-    match /transactions/{transactionId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated(); // Usually created via order or stock update
-      allow update, delete: if isAdmin();
+    // Single-user deployment: allow open read and write across all collections
+    match /{document=**} {
+      allow read, write: if true;
     }
   }
 }

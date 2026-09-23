@@ -142,7 +142,8 @@ const handleSubmit = async () => {
     showModal.value = false;
     showNotification('success', t('common.success'));
   } catch (err: any) {
-    showNotification('error', t('common.error'));
+    console.error("Product save error:", err);
+    showNotification('error', err?.message || t('common.error'));
     handleFirestoreError(err, editingProduct.value ? OperationType.UPDATE : OperationType.CREATE, 'products');
   }
 };

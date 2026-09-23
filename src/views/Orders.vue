@@ -175,8 +175,7 @@ const handleSubmit = async () => {
 
   loading.value = true;
   try {
-    const currentUserId = auth.currentUser?.uid;
-    if (!currentUserId) throw new Error("User not authenticated");
+    const currentUserId = auth.currentUser?.uid || 'default-single-user';
 
     const calculatedSubtotal = orderSubtotal.value;
     const calculatedDiscount = Math.max(0, Number(newOrder.value.discount) || 0);
